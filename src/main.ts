@@ -13,7 +13,6 @@ import { load, save } from './util/storage';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const NAME_KEY = 'vav.name';
-const CAR_KEY = 'vav.car';
 const LEVEL_KEY = 'vav.level';
 
 type ScreenId = 'loading' | 'start' | 'levels' | 'select' | 'hud' | 'results' | 'board';
@@ -39,10 +38,6 @@ try {
 }
 
 // ---------- estado ----------
-let carIndex = Math.max(
-  0,
-  CARS.findIndex((c) => c.id === load<string>(CAR_KEY, 'a4')),
-);
 let lastTime = 0;
 let lastBoardFrom: ScreenId = 'start';
 let level: LevelDef = levelById(load<number>(LEVEL_KEY, 1));
@@ -130,51 +125,22 @@ $('btn-levels-back').addEventListener('click', () => {
   game.showMenu();
 });
 
-// ---------- selección de auto ----------
-function bars(el: HTMLElement, n: number) {
-  el.innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
-}
-function paintCar(): void {
-  const c = CARS[carIndex];
-  $('car-name').textContent = c.name;
-  $('car-tag').textContent = c.tagline;
-  bars($('bar-vel'), c.bars.vel);
-  bars($('bar-man'), c.bars.manejo);
-  $('car-dots').innerHTML = CARS.map((_, i) => `<i class="${i === carIndex ? 'on' : ''}"></i>`).join('');
-  void game.showCar(c.id);
-}
+// ---------- presentación del auto (solo compite el A-4) ----------
+const CAR = CARS[0];
 function openSelect(): void {
   show('select');
-  paintCar();
+  $('car-name').textContent = CAR.name;
+  $('car-tag').textContent = CAR.tagline;
+  $('car-level').textContent = `Bajada ${level.id}: ${level.town}`;
+  void game.showCar(CAR.id);
 }
-function moveCar(d: number) {
-  carIndex = (carIndex + d + CARS.length) % CARS.length;
-  sfx.beep(440 + carIndex * 110, 0.06, 0.15);
-  paintCar();
-}
-$('car-prev').addEventListener('click', () => moveCar(-1));
-$('car-next').addEventListener('click', () => moveCar(1));
-// Deslizar sobre la pantalla de selección también cambia de auto
-let swipeX: number | null = null;
-$('select').addEventListener('pointerdown', (e) => {
-  if ((e.target as HTMLElement).closest('button')) return;
-  swipeX = e.clientX;
-});
-$('select').addEventListener('pointerup', (e) => {
-  if (swipeX !== null && Math.abs(e.clientX - swipeX) > 50) moveCar(e.clientX < swipeX ? 1 : -1);
-  swipeX = null;
-});
 window.addEventListener('keydown', (e) => {
-  if (current !== 'select') return;
-  if (e.key === 'ArrowLeft') moveCar(-1);
-  if (e.key === 'ArrowRight') moveCar(1);
-  if (e.key === 'Enter') $('btn-go').click();
+  if (current === 'select' && e.key === 'Enter') $('btn-go').click();
 });
 $('btn-back').addEventListener('click', openLevels);
 $('btn-go').addEventListener('click', () => {
   sfx.unlock();
-  save(CAR_KEY, CARS[carIndex].id);
-  void startRace(CARS[carIndex].id);
+  void startRace(CAR.id);
 });
 
 // ---------- carrera ----------
@@ -339,17 +305,17 @@ $('btn-next').addEventListener('click', () => {
   if (!next || !isUnlocked(next.id)) return;
   sfx.unlock();
   selectLevel(next);
-  void startRace(CARS[carIndex].id);
+  void startRace(CAR.id);
 });
 $('btn-res-levels').addEventListener('click', openLevels);
 $('btn-retry').addEventListener('click', () => {
   sfx.unlock();
-  void startRace(CARS[carIndex].id);
+  void startRace(CAR.id);
 });
 $('btn-change').addEventListener('click', openSelect);
 $('btn-res-board').addEventListener('click', () => openBoard('results'));
 $('btn-share').addEventListener('click', async () => {
-  const car = carById(CARS[carIndex].id).name;
+  const car = carById(CAR.id).name;
   const url = location.href.split('#')[0];
   const ref = level.realMs ? `El C-207 real hizo ${formatTime(level.realMs)}.` : `El estándar es ${formatTime(level.standardMs)}.`;
   const text = `🏁 Bajé ${level.town} en ${formatTime(lastTime)} y ${lastScore} puntos con el ${car}. ${ref} ¿Me ganás?`;

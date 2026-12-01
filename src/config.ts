@@ -13,7 +13,7 @@ export const COLORS = {
   red: 0xc0392b,
 };
 
-export type CarId = 'a4' | 'pava' | 'alfajor';
+export type CarId = 'a4';
 
 export interface CarStats {
   id: CarId;
@@ -27,40 +27,17 @@ export interface CarStats {
   steer: number;
   /** qué tan rápido responde el volante (1/s) */
   response: number;
-  /** barras de 1 a 5 para el carrusel */
-  bars: { vel: number; manejo: number };
 }
 
 export const CARS: readonly CarStats[] = [
   {
     id: 'a4',
     name: 'A-4 C-207',
-    tagline: 'El original. Equilibrado, como un numeral de hierro.',
+    tagline: 'El auto-avión del equipo Undercovers. 1° en Mendiolaza en 34 segundos.',
     top: 1.0,
     accel: 1.0,
     steer: 8.5,
     response: 9,
-    bars: { vel: 4, manejo: 4 },
-  },
-  {
-    id: 'pava',
-    name: 'La Pava Turbo',
-    tagline: 'Hierve rápido… y dobla como una pava.',
-    top: 1.07,
-    accel: 1.05,
-    steer: 6.4,
-    response: 5.5,
-    bars: { vel: 5, manejo: 2 },
-  },
-  {
-    id: 'alfajor',
-    name: 'El Alfajor',
-    tagline: 'Lento pero ágil. Relleno de dulce de leche.',
-    top: 0.93,
-    accel: 0.95,
-    steer: 11,
-    response: 13,
-    bars: { vel: 2, manejo: 5 },
   },
 ] as const;
 

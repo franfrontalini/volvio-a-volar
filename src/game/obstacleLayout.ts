@@ -1,6 +1,7 @@
 // Layout determinístico de obstáculos por nivel (sin Three).
 import { mulberry32, pick, randRange } from '../util/rng';
 import type { LevelDef, Pattern } from './levels';
+import { dropLength } from './trackMath';
 
 export type ObstacleKind =
   | 'hay'
@@ -182,6 +183,14 @@ export function buildLayout(level: LevelDef): ObstacleDef[] {
         break;
     }
     s += randRange(r, level.gap[0], level.gap[1]);
+  }
+
+  // Bajadas largas de la torre: conos alternados para maniobrar mientras cae
+  const st = level.start;
+  const drop = dropLength(st.top, st.slope);
+  if (drop > 12) {
+    let side = 1;
+    for (let s = -drop + 4.5; s < -3; s += 4.5, side = -side) out.push(mk('cone', s, side * st.half * 0.42));
   }
 
   // Tramos fijos

@@ -234,16 +234,6 @@ body {
   margin: 6px 0 0;
   text-shadow: 0 4px 0 var(--olive-dark);
 }
-.carousel {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.arrow {
-  flex: none;
-  font-size: 32px;
-  line-height: 1;
-}
 .car-info {
   flex: 1;
   text-align: center;
@@ -261,43 +251,12 @@ body {
   font-size: 14px;
   opacity: 0.9;
 }
-.stats {
-  display: grid;
-  gap: 6px;
-}
-.stat {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.car-level {
+  margin: 8px 0 0;
   font: 700 12px var(--body);
   letter-spacing: 1px;
-}
-.bars {
-  display: flex;
-  gap: 4px;
-}
-.bars i {
-  width: 30px;
-  height: 10px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.18);
-}
-.bars i.on {
-  background: var(--celeste);
-}
-.dots {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-}
-.dots i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.3);
-}
-.dots i.on {
-  background: #fff;
+  text-transform: uppercase;
+  opacity: 0.75;
 }
 
 /* ---------- HUD ---------- */

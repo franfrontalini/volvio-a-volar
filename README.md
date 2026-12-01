@@ -4,7 +4,7 @@ Juego web corto de autos locos, en homenaje al **Comodoro Carlos Rinke** («Nume
 auto-avión **A-4 C-207** del equipo *Undercovers*, que salió 1° en Autos Locos Mendiolaza con una
 bajada de 34 segundos.
 
-Elegís la bajada y el auto, bajás la calle esquivando fardos, barriles y conos, saltás las rampitas y
+Se compite con el A-4 C-207. Elegís la bajada, bajás la calle esquivando fardos, barriles y conos, saltás las rampitas y
 llegás a la bandera a cuadros contra reloj. Son **4 niveles**: Mendiolaza, Unquillo, Río Ceballos y Villa
 Allende. Cada circuito sale de una semilla fija, así que es igual para todos.
 
@@ -40,10 +40,10 @@ te hace volar un momento con cámara lenta y al aterrizar te da un pequeño empu
 
 | # | Bajada | Largo | Tiempo de referencia | Qué agrega |
 | --- | --- | --- | --- | --- |
-| 1 | Mendiolaza | 600 m | 0:34 (real del C-207) | La bajada original: slalom de alfalfa y espuma loca |
-| 2 | Unquillo | 700 m | 0:40 (estándar) | Curvas en S, el puente del arroyo, un tramo de ripio, badén con agua y charcos |
-| 3 | Río Ceballos | 800 m | 0:47 (estándar) | Camino de sierra angosto, casi todo ripio, curvas cerradas, guardaganados, piedras, lomos de burro y doble rampa |
-| 4 | Villa Allende | 960 m | 0:55 (estándar) | Al atardecer: sierra con horquilla y después el pueblo con chicana de cubiertas, slalom, salto final y espuma loca |
+| 1 | Mendiolaza | 600 m | 0:34 (real del C-207) | La bajada original, de tarde: torre de 5 m a 45°, serrucho, slalom de alfalfa y espuma loca |
+| 2 | Unquillo | 700 m | 0:40 (estándar) | De noche, con faroles y faros: torre de 8 m con bajada larga y conos, curvas en S, el puente del arroyo, un tramo de ripio, badén con agua y charcos |
+| 3 | Río Ceballos | 800 m | 0:47 (estándar) | Al atardecer: torre de 6,5 m, camino de sierra angosto, casi todo ripio, curvas cerradas, guardaganados, piedras, lomos de burro y doble rampa |
+| 4 | Villa Allende | 960 m | 0:55 (estándar) | A pleno sol: la torre más alta (11 m) con bajada larga, conos y serrucho; sierra con horquilla y después el pueblo con chicana de cubiertas, slalom, salto final y espuma loca |
 
 - **Estrellas:** ⭐ llegar · ⭐⭐ bajar el tiempo de referencia · ⭐⭐⭐ bajarlo y terminar con puntos positivos.
 - **Desbloqueo:** cada bajada se abre al terminar la anterior (una estrella alcanza). El progreso queda en
@@ -58,15 +58,16 @@ te hace volar un momento con cámara lenta y al aterrizar te da un pequeño empu
 - Todo lo de cada nivel (largo, curvas, tramos de ripio y de sierra, tramos fijos, mezcla de obstáculos,
   colores y luz) está en [`src/game/levels.ts`](src/game/levels.ts).
 
-## El recorrido (todas las bajadas arrancan igual)
+## El recorrido
 
-1. **Largada a pulmón.** El auto arranca quieto arriba de una torre de madera de 5 m. Al sonar "¡LARGADA!",
+1. **Largada a pulmón.** El auto arranca quieto arriba de una torre de madera (de 5 a 11 m según la bajada). Al sonar "¡LARGADA!",
    dos ayudantes del equipo lo empujan corriendo unos 5 m (≈ 25 km/h). En el borde lo sueltan y se quedan
    festejando. Durante el empuje no se dobla.
-2. **Bajada a 45°.** Desde el borde de la torre el auto cae por una rampa a 45° (con curvas de transición
-   arriba y abajo) y llega a la calle a ≈ 45 km/h. Ya se maneja en la bajada; la torre es más angosta que
-   la calle.
-3. **Rampa serrucho.** Es lo primero al pie de la bajada: 5 dientes con el filo amarillo. Al caer de cada
+2. **Bajada de la torre.** Desde el borde el auto cae por una rampa (45° en Mendiolaza, más larga y tendida
+   en las torres altas, con curvas de transición arriba y abajo). Ya se maneja en la bajada; la torre es
+   más angosta que la calle y en las bajadas largas hay conos para esquivar. Alto, inclinación, ancho y
+   serrucho se ajustan en `start` de cada nivel.
+3. **Rampa serrucho** (Mendiolaza y Villa Allende). Es lo primero al pie de la bajada: 5 dientes con el filo amarillo. Al caer de cada
    diente el auto da un saltito (sacudón y ruido), sin el impulso extra de las rampitas.
 4. **Obstáculos aleatorios** (con semilla fija): fardos, barriles, conos, nubes de humo de colores y
    rampitas, más cubiertas, piedras, charcos y lomos de burro según el nivel.
@@ -190,7 +191,7 @@ C-207, las dos siluetas de barcos del auto real, cockpit abierto con piloto, tob
 ```
 src/
   main.ts                 flujo de pantallas y cableado UI ↔ juego
-  config.ts               autos (stats), física, puntos, anti-trampa
+  config.ts               auto (stats), física, puntos, anti-trampa
   progress.ts             estrellas, mejor tiempo y desbloqueo por nivel
   game/
     levels.ts             los 4 niveles: largo, curvas, ripio, sierra, tramos fijos, obstáculos, luz
@@ -201,7 +202,7 @@ src/
     obstacles.ts          vista instanciada de los obstáculos y reacción a los choques
     world.ts              calle, veredas, vallas o guardarraíl, laderas, puente, público, casas, torre, arcos
     particles.ts          humo y polvo en un solo draw call
-  cars/                   A-4 procedural, La Pava Turbo, El Alfajor, los 2 ayudantes, cargador .glb, texturas
+  cars/                   A-4 procedural, los 2 ayudantes, cargador .glb, texturas
   input/Input.ts          táctil (mitades y deslizar) y teclado
   audio/Sfx.ts            pitidos, golpes, viento, tribuna y rodado (Web Audio)
   leaderboard/            LeaderboardService, Local, Supabase, validación
@@ -214,7 +215,7 @@ supabase/schema.sql
 - Cada nivel (largo, semilla, tiempo estándar, curvas, tramos) se ajusta en `src/game/levels.ts`.
 - El resto está en `src/config.ts`:
 
-- stats de cada auto;
+- stats del A-4;
 - ganancia por pendiente: `PHYS.gravityGain`;
 - resistencia: `PHYS.drag`;
 - tiempo mínimo válido: `MIN_PLAUSIBLE_MS`.

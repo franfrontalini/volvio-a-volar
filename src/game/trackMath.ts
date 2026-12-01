@@ -6,8 +6,6 @@ import { LEVELS, type LevelDef, type Span } from './levels';
 
 /** Pista que sigue después de la llegada (frenado). */
 export const TRACK_EXTRA = 140;
-/** Desde dónde se dibuja el mundo (detrás de la torre). */
-export const S_START = -60;
 
 let L: LevelDef = LEVELS[0];
 
@@ -59,21 +57,42 @@ export function roadHeight(s: number): number {
   return -(g.base * s + g.a2 * P2 * (1 - Math.cos(s / P2)) + g.a3 * P3 * (1 - Math.cos(s / P3)) + steep) + badenDip(s);
 }
 
-// ---------- Largada (igual en todos los niveles) ----------
-// Torre de largada: plataforma plana elevada (donde empujan los dos ayudantes) y bajada a 45°
+// ---------- Largada (cambia por nivel) ----------
+// Torre de largada: plataforma plana elevada (donde empujan los dos ayudantes) y bajada inclinada
 // hasta la calle (s = 0). Arriba y abajo tiene curvas de transición para que no sea un quiebre.
+// El alto, la inclinación y el ancho salen de `level.start`; estas variables se recalculan en setTrackLevel.
+const R_TOP = 2; // largo de la curva de arriba (pendiente 0 → máxima)
+const R_BOT = 3; // largo de la curva de abajo (máxima → 0)
+const PLATFORM_LEN = 13.5;
+/** Pendiente de la bajada (tangente del ángulo). */
+let DROP_M = 1;
+let DROP_LEN = 7.5;
 /** Alto de la plataforma sobre la calle. */
-export const RAMP_TOP = 5;
-const R_TOP = 2; // largo de la curva de arriba (pendiente 0 → 45°)
-const R_BOT = 3; // largo de la curva de abajo (45° → 0)
-const DROP_LEN = RAMP_TOP + (R_TOP + R_BOT) / 2;
-export const PLATFORM_START = -21;
+export let RAMP_TOP = 5;
 /** Borde de la plataforma: acá empieza la bajada. */
-export const PLATFORM_END = -DROP_LEN;
+export let PLATFORM_END = -7.5;
+export let PLATFORM_START = -21;
 /** Semiancho de la torre (más angosta que la calle). */
-export const STRUCT_HALF = 3;
+export let STRUCT_HALF = 3;
+/** Desde dónde se dibuja el mundo (detrás de la torre). */
+export let S_START = -60;
 
-/** Rampa serrucho: arranca apenas termina la bajada. */
+/** Largo horizontal de una bajada con este alto y pendiente (pura, para el generador de obstáculos). */
+export function dropLength(top: number, slope: number): number {
+  return top / slope + (R_TOP + R_BOT) / 2;
+}
+
+function setupTower(): void {
+  DROP_M = L.start.slope;
+  RAMP_TOP = L.start.top;
+  STRUCT_HALF = L.start.half;
+  DROP_LEN = dropLength(RAMP_TOP, DROP_M);
+  PLATFORM_END = -DROP_LEN;
+  PLATFORM_START = PLATFORM_END - PLATFORM_LEN;
+  S_START = PLATFORM_START - 39;
+}
+
+/** Rampa serrucho: arranca apenas termina la bajada (solo en los niveles que la tienen). */
 export const SAW_START = 1.5;
 const TOOTH = 2; // largo de cada diente
 const TEETH = 5;
@@ -81,20 +100,25 @@ export const SAW_END = SAW_START + TOOTH * TEETH;
 export const TOOTH_AMP = 0.3;
 export const TOOTH_RISE = TOOTH_AMP / TOOTH;
 
+export function hasSaw(): boolean {
+  return L.start.saw;
+}
+
 /** Altura de la bajada sobre la calle (s entre PLATFORM_END y 0). */
 function dropHeight(s: number): number {
   const u = s - PLATFORM_END;
-  if (u < R_TOP) return RAMP_TOP - (u * u) / (2 * R_TOP);
-  if (u < DROP_LEN - R_BOT) return RAMP_TOP - R_TOP / 2 - (u - R_TOP);
+  const m = DROP_M;
+  if (u < R_TOP) return RAMP_TOP - (m * u * u) / (2 * R_TOP);
+  if (u < DROP_LEN - R_BOT) return RAMP_TOP - (m * R_TOP) / 2 - m * (u - R_TOP);
   const w = DROP_LEN - u;
-  return (w * w) / (2 * R_BOT);
+  return (m * w * w) / (2 * R_BOT);
 }
 
 function dropSlope(s: number): number {
   const u = s - PLATFORM_END;
-  if (u < R_TOP) return u / R_TOP;
-  if (u < DROP_LEN - R_BOT) return 1;
-  return (DROP_LEN - u) / R_BOT;
+  if (u < R_TOP) return (DROP_M * u) / R_TOP;
+  if (u < DROP_LEN - R_BOT) return DROP_M;
+  return (DROP_M * (DROP_LEN - u)) / R_BOT;
 }
 
 /** ¿Está s sobre la torre de largada (plataforma o bajada)? */
@@ -107,7 +131,7 @@ export function startRampHeight(s: number): number {
   if (s < PLATFORM_START) return 0;
   if (s < PLATFORM_END) return RAMP_TOP;
   if (s < 0) return dropHeight(s);
-  if (s >= SAW_START && s < SAW_END) {
+  if (L.start.saw && s >= SAW_START && s < SAW_END) {
     const frac = ((s - SAW_START) / TOOTH) % 1;
     return TOOTH_AMP * frac; // sube despacio y cae de golpe: serrucho
   }
@@ -116,7 +140,7 @@ export function startRampHeight(s: number): number {
 
 /** Índice del diente del serrucho en s (-1 si no está en el serrucho). */
 export function sawToothIndex(s: number): number {
-  if (s < SAW_START || s >= SAW_END) return -1;
+  if (!L.start.saw || s < SAW_START || s >= SAW_END) return -1;
   return Math.floor((s - SAW_START) / TOOTH);
 }
 
@@ -280,7 +304,9 @@ export function bridgeAt(s: number): number {
 /** Cambia de nivel: recalcula el eje de la calle. */
 export function setTrackLevel(def: LevelDef): void {
   L = def;
+  setupTower();
   buildCenterline();
 }
 
+setupTower();
 buildCenterline();

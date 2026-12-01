@@ -30,9 +30,10 @@ export interface RaceCallbacks {
   onResults(ms: number, score: number): void;
 }
 
-const START_S = PLATFORM_END - 6.5;
+/** Dónde arranca el auto (la torre cambia por nivel, por eso son funciones). */
+const startS = () => PLATFORM_END - 6.5;
 /** Los ayudantes empujan hasta acá (borde de la plataforma) y sueltan. */
-const PUSH_END = PLATFORM_END - 1.5;
+const pushEnd = () => PLATFORM_END - 1.5;
 const PUSH_ACCEL = 5;
 
 interface PusherState {
@@ -45,6 +46,8 @@ export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.3, 270);
+  /** Faros del auto (solo en los niveles de noche). */
+  private headlight = new THREE.SpotLight(0xfff1d0, 90, 70, 0.5, 0.55, 1.2);
   private levelDef: LevelDef = LEVELS[0];
   private world!: World;
   private defs: ObstacleDef[] = [];
@@ -56,7 +59,7 @@ export class Game {
   private carRear = 2.2; // distancia del centro a la cola del auto
   private carId: CarId = 'a4';
   private stats: CarStats = carById('a4');
-  private st: CarState = newCarState(START_S);
+  private st: CarState = newCarState(startS());
   private hitMask = new Uint8Array(0);
   private events: SimEvent[] = [];
   private cb: RaceCallbacks | null = null;
@@ -76,7 +79,7 @@ export class Game {
   private inWater = false;
   private resultsSent = false;
   private pushers: PusherState[] = [];
-  private pushS = START_S; // posición de los ayudantes
+  private pushS = startS(); // posición de los ayudantes
   private pushV = 0;
   private pushing = false;
   private camPos = new THREE.Vector3();
@@ -144,6 +147,7 @@ export class Game {
 
   private buildLevel(): void {
     setTrackLevel(this.levelDef);
+    this.headlight.visible = !!this.levelDef.look.night;
     this.world = buildWorld(this.scene);
     this.defs = buildLayout(this.levelDef);
     this.gates = buildGates(this.levelDef);
@@ -165,13 +169,13 @@ export class Game {
     this.modeTime = 0;
     this.input.enabled = false;
     await this.setCar(id);
-    this.st = newCarState(START_S);
+    this.st = newCarState(startS());
   }
 
   async startRace(id: CarId, cb: RaceCallbacks): Promise<void> {
     await this.setCar(id);
     this.cb = cb;
-    this.st = newCarState(START_S);
+    this.st = newCarState(startS());
     this.hitMask.fill(0);
     this.obstacles.reset();
     this.particles.clear();
@@ -190,7 +194,7 @@ export class Game {
     this.resultsSent = false;
     this.pushing = false;
     this.pushV = 0;
-    this.pushS = START_S - this.carRear - 0.45;
+    this.pushS = startS() - this.carRear - 0.45;
     this.input.reset();
     this.input.enabled = true;
     this.sfx.setCrowd(0.6);
@@ -210,6 +214,9 @@ export class Game {
     model.root.position.set(0, 0, 0);
     model.root.rotation.set(0, 0, 0);
     this.carRear = Math.max(1, new THREE.Box3().setFromObject(model.root).max.z);
+    this.headlight.position.set(0, 1.1, -1.6);
+    this.headlight.target.position.set(0, -0.6, -22);
+    model.root.add(this.headlight, this.headlight.target);
     this.scene.add(model.root);
   }
 
@@ -273,11 +280,18 @@ export class Game {
     if (!this.car) return;
     const root = this.car.root;
     root.visible = true;
-    toWorld(START_S, 0, 0, root.position);
+    const s0 = startS();
+    toWorld(s0, 0, 0, root.position);
     root.rotation.set(0, root.rotation.y + dt * 0.6, 0);
-    const back = this.portrait ? 9.5 : 7.5;
-    toWorld(START_S - back * 0.85, back * 0.5, this.portrait ? 3.4 : 2.4, this.camera.position);
-    this.camera.lookAt(0, surfaceHeight(START_S) + (this.portrait ? -1.6 : 0.4), -START_S);
+    // Cámara arriba de la plataforma, de costado y adelante, mirando hacia atrás al auto:
+    // así nunca queda debajo del piso de la torre. En vertical el auto va arriba del panel.
+    const top = surfaceHeight(s0);
+    const p = this.portrait;
+    toWorld(s0 + (p ? 5.6 : 3.8), p ? 4.8 : 4.6, 0, this.camera.position);
+    this.camera.position.y = top + (p ? 3.8 : 2.0);
+    this.tmpV.copy(root.position);
+    this.tmpV.y = top + (p ? -0.9 : 0.5);
+    this.camera.lookAt(this.tmpV);
     this.spinWheels(dt * 2);
   }
 
@@ -307,7 +321,7 @@ export class Game {
 
   private puffStart(count: number): void {
     for (const side of [-1, 1]) {
-      const p = toWorld(START_S + 3, side * 2.6, 0.4, this.tmpV);
+      const p = toWorld(startS() + 3, side * 2.6, 0.4, this.tmpV);
       p.y = RAMP_TOP + 0.3;
       this.particles.emit(p, 0x74acdf, { count: count / 2, speed: 2.5, up: 2, size: 1.6, life: 2.2, spread: 0.6 });
       this.particles.emit(p, 0xffffff, { count: count / 2, speed: 2.5, up: 2, size: 1.6, life: 2.2, spread: 0.6 });
@@ -326,7 +340,7 @@ export class Game {
     if (racing && this.modeTime < 0.8 && Math.random() < 0.5) this.puffStart(2);
 
     // Empuje manual: mientras los ayudantes llegan al borde de la plataforma
-    if (this.pushing && this.st.s >= PUSH_END) {
+    if (this.pushing && this.st.s >= pushEnd()) {
       this.pushing = false;
       this.pushV = this.st.v;
       this.sfx.cheer();
@@ -513,7 +527,7 @@ export class Game {
       push = 1,
       cheer = 0;
     if (this.mode === 'showroom') {
-      this.pushS = START_S - 3.4;
+      this.pushS = startS() - 3.4;
       push = 0;
       cheer = 0.15;
     } else if (this.mode === 'countdown') {

@@ -30,6 +30,20 @@ export interface LevelLook {
   hills: [number, number];
   /** alto de las sierras de fondo (lejos, cerca) */
   hillH: [number, number];
+  /** de noche: faroles en la calle, luna, estrellas y faros en el auto */
+  night?: boolean;
+}
+
+/** Torre de largada: cada bajada tiene la suya. */
+export interface StartTower {
+  /** alto de la plataforma (m) */
+  top: number;
+  /** pendiente de la bajada (tangente: 1 = 45°) */
+  slope: number;
+  /** semiancho de la torre (m) */
+  half: number;
+  /** rampa serrucho apenas termina la bajada */
+  saw: boolean;
 }
 
 export interface ArchDef {
@@ -53,6 +67,7 @@ export interface LevelDef {
   /** anti-trampa: menos que esto no se acepta */
   minMs: number;
   roadHalf: number;
+  start: StartTower;
   /** pendiente media y ondulaciones */
   grade: { base: number; a2: number; a3: number };
   curves: Curve[];
@@ -98,6 +113,7 @@ export const LEVELS: readonly LevelDef[] = [
     realMs: 34000,
     minMs: 25000,
     roadHalf: 6,
+    start: { top: 5, slope: 1, half: 3, saw: true }, // la torre original: 5 m a 45°
     grade: { base: 0.1, a2: 0.035, a3: 0.02 },
     curves: [],
     gravel: [],
@@ -124,12 +140,13 @@ export const LEVELS: readonly LevelDef[] = [
   {
     id: 2,
     town: 'Unquillo',
-    tagline: 'Primeras curvas, el puente del arroyo, ripio y un badén con agua.',
+    tagline: 'De noche, entre faroles: curvas, el puente del arroyo, ripio y un badén con agua.',
     length: 700,
     seed: 1952,
     standardMs: 40000,
     minMs: 29000,
     roadHalf: 6,
+    start: { top: 8, slope: 0.55, half: 3.5, saw: false }, // más alta y larga (29°), con conos para esquivar
     grade: { base: 0.095, a2: 0.03, a3: 0.02 },
     curves: [
       { s0: 110, s1: 190, k: 1 / 90 },
@@ -154,14 +171,15 @@ export const LEVELS: readonly LevelDef[] = [
     ],
     gap: [15, 22],
     look: {
-      sky: ['#3a83c8', '#93c8ec', '#e9e6c0', '#d9d8a0'],
-      fog: 0xe3e2c0,
-      sun: 0xfff0c8,
-      sunI: 2.5,
-      hemi: 1.35,
-      grass: 0x7f9a45,
-      hills: [0x7d98b8, 0x7f9e6a],
+      sky: ['#060a1c', '#0f1a3a', '#1f2c52', '#2e3a5e'],
+      fog: 0x141c36,
+      sun: 0x9fb4ff, // luna
+      sunI: 0.6,
+      hemi: 0.68,
+      grass: 0x56703a,
+      hills: [0x161d36, 0x1c2638],
       hillH: [40, 26],
+      night: true,
     },
     arches: [
       { s: 280, label: 'EL PUENTE', color: 0x2a3f6b, banner: '¡CRUZANDO EL ARROYO!' },
@@ -171,12 +189,13 @@ export const LEVELS: readonly LevelDef[] = [
   {
     id: 3,
     town: 'Río Ceballos',
-    tagline: 'Camino de sierra: ripio, curvas cerradas, guardaganados y doble rampa.',
+    tagline: 'Camino de sierra al atardecer: ripio, curvas cerradas, guardaganados y doble rampa.',
     length: 800,
     seed: 1938,
     standardMs: 47000,
     minMs: 34000,
     roadHalf: 5,
+    start: { top: 6.5, slope: 0.8, half: 3, saw: false },
     grade: { base: 0.1, a2: 0.03, a3: 0.025 },
     curves: [
       { s0: 60, s1: 110, k: 1 / 55 },
@@ -208,13 +227,13 @@ export const LEVELS: readonly LevelDef[] = [
     ],
     gap: [13, 20],
     look: {
-      sky: ['#3d7fc0', '#8fc0e6', '#e8dcc0', '#e2c9a0'],
-      fog: 0xe6dac0,
-      sun: 0xffe6b8,
-      sunI: 2.6,
-      hemi: 1.25,
-      grass: 0x8e9550,
-      hills: [0x7f93b0, 0x8a9a6c],
+      sky: ['#2f4680', '#b4708a', '#f2a35e', '#f6c27a'],
+      fog: 0xf0b88c,
+      sun: 0xffb27a,
+      sunI: 2.2,
+      hemi: 1.05,
+      grass: 0x9c9a55,
+      hills: [0x6a6f9a, 0x8a7f78],
       hillH: [52, 34],
     },
     arches: [{ s: 405, label: 'DOBLE RAMPA', color: 0xf6c343, banner: '¡DOS VECES A VOLAR!' }],
@@ -222,12 +241,13 @@ export const LEVELS: readonly LevelDef[] = [
   {
     id: 4,
     town: 'Villa Allende',
-    tagline: 'La final al atardecer: sierra con horquilla y el pueblo con todo junto.',
+    tagline: 'La final, desde la torre más alta: sierra con horquilla y el pueblo con todo junto.',
     length: 960,
     seed: 1982,
     standardMs: 55000,
     minMs: 40000,
     roadHalf: 5.5,
+    start: { top: 11, slope: 0.6, half: 4, saw: true }, // la más alta: 11 m, bajada larga con conos y serrucho
     grade: { base: 0.095, a2: 0.03, a3: 0.02 },
     curves: [
       { s0: 70, s1: 130, k: -1 / 45 },
@@ -258,13 +278,13 @@ export const LEVELS: readonly LevelDef[] = [
     ],
     gap: [12, 19],
     look: {
-      sky: ['#2f4680', '#b4708a', '#f2a35e', '#f6c27a'],
-      fog: 0xf0b88c,
-      sun: 0xffb27a,
-      sunI: 2.2,
-      hemi: 1.05,
-      grass: 0x9c9a55,
-      hills: [0x6a6f9a, 0x8a7f78],
+      sky: ['#2f7fd0', '#86c4f0', '#d8ecf6', '#eef3e6'],
+      fog: 0xdfeaf0,
+      sun: 0xfff6e0,
+      sunI: 2.8,
+      hemi: 1.35,
+      grass: 0x8fa04e,
+      hills: [0x7f97bc, 0x8ea47a],
       hillH: [44, 28],
     },
     arches: [

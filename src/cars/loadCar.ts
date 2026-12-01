@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import type { CarId } from '../config';
 import { buildA4 } from './a4Procedural';
 import { newModel, type CarModel } from './common';
-import { buildAlfajor, buildPava } from './others';
 
 // Vite detecta en build si hay un modelo. Soltá `a4.glb` en src/assets/models/ y volvé a buildear.
 const glbs = import.meta.glob('../assets/models/*.glb', { query: '?url', import: 'default', eager: true }) as Record<
@@ -61,9 +60,7 @@ export function loadCar(id: CarId): Promise<CarModel> {
   return p;
 }
 
-async function build(id: CarId): Promise<CarModel> {
-  if (id === 'pava') return buildPava();
-  if (id === 'alfajor') return buildAlfajor();
+async function build(_id: CarId): Promise<CarModel> {
   if (A4_GLB_URL) {
     try {
       return await loadA4Glb(A4_GLB_URL);
@@ -87,7 +84,5 @@ export async function instanceCar(id: CarId): Promise<CarModel> {
     });
     return m;
   }
-  if (id === 'pava') return buildPava();
-  if (id === 'alfajor') return buildAlfajor();
   return buildA4();
 }

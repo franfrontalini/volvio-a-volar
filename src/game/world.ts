@@ -16,6 +16,7 @@ import {
   bridgeAt,
   clearOfRoad,
   dropProfile,
+  hasSaw,
   frameAt,
   innerReach,
   isGravel,
@@ -430,7 +431,7 @@ export function buildWorld(scene: THREE.Scene): World {
     inst(roofGeo, roofMat, houses.map((h) => h.m));
   }
 
-  // Largada: torre de madera (plataforma donde empujan + bajada a 45°) y rampa serrucho al pie.
+  // Largada: torre de madera (plataforma donde empujan + bajada) y, en algunos niveles, rampa serrucho al pie.
   // Antes de s≈60 la calle es recta en todos los niveles, así que se arma en coordenadas directas.
   const towerMat = new THREE.MeshLambertMaterial({ color: 0x8a6a45 });
   const sawMat = new THREE.MeshLambertMaterial({ color: 0xb58a52 });
@@ -449,14 +450,16 @@ export function buildWorld(scene: THREE.Scene): World {
     group.add(mesh);
   };
   extrudeAcross([[PLATFORM_START, 0], ...dropProfile().reverse(), [PLATFORM_START, RAMP_TOP]], STRUCT_HALF, towerMat);
-  extrudeAcross([[SAW_END, roadHeight(SAW_END) - 0.05], ...sawProfile().reverse(), [SAW_START, roadHeight(SAW_START) - 0.05]], rh, sawMat);
-  // Filo de cada diente pintado de amarillo para que se lea el serrucho
-  const crestMat = new THREE.MeshLambertMaterial({ color: 0xf6c343 });
-  const crestGeo = new THREE.BoxGeometry(rh * 2, 0.05, 0.3);
-  for (const [s0, y] of sawProfile().filter((_, i) => i % 2 === 1)) {
-    const crest = new THREE.Mesh(crestGeo, crestMat);
-    crest.position.set(0, y + 0.02, -(s0 - 0.13));
-    group.add(crest);
+  if (hasSaw()) {
+    extrudeAcross([[SAW_END, roadHeight(SAW_END) - 0.05], ...sawProfile().reverse(), [SAW_START, roadHeight(SAW_START) - 0.05]], rh, sawMat);
+    // Filo de cada diente pintado de amarillo para que se lea el serrucho
+    const crestMat = new THREE.MeshLambertMaterial({ color: 0xf6c343 });
+    const crestGeo = new THREE.BoxGeometry(rh * 2, 0.05, 0.3);
+    for (const [s0, y] of sawProfile().filter((_, i) => i % 2 === 1)) {
+      const crest = new THREE.Mesh(crestGeo, crestMat);
+      crest.position.set(0, y + 0.02, -(s0 - 0.13));
+      group.add(crest);
+    }
   }
   // Barandas celeste y blanco a los costados de la torre
   const postGeo = new THREE.BoxGeometry(0.08, 0.7, 0.08);
@@ -489,8 +492,11 @@ export function buildWorld(scene: THREE.Scene): World {
   group.add(finishStrip);
   addArch(group, len, 'LLEGADA', 0x111111, checkerTexture(16, 2), rh + 0.6);
 
+  if (look.night) buildStreetLights(group, onBridge);
+
   // Sierras de fondo (siguen a la cámara, sin niebla)
   const mountains = buildMountains(look.hills, look.hillH, L.seed);
+  if (look.night) addNightSky(mountains, L.seed);
   scene.add(mountains);
 
   return {
@@ -515,6 +521,119 @@ export function buildWorld(scene: THREE.Scene): World {
       textures.forEach((t) => t.dispose());
     },
   };
+}
+
+/** Textura radial blanca → transparente (charcos de luz, halos, estrellas). */
+function glowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.4, 'rgba(255,255,255,0.55)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Noche: faroles alternados a los costados, con halo y un charco de luz cálida sobre la calle. */
+function buildStreetLights(group: THREE.Group, onBridge: (s: number) => boolean): void {
+  const rh = roadHalf();
+  const len = trackLength();
+  const H = 5.6;
+  const R = 5.5; // radio del charco de luz
+  const poles: THREE.BufferGeometry[] = [];
+  const halos: number[] = [];
+  const pool = { pos: [] as number[], uv: [] as number[], idx: [] as number[] };
+  const pole = new THREE.CylinderGeometry(0.07, 0.1, H, 6).translate(0, H / 2, 0);
+  const arm = new THREE.BoxGeometry(1.7, 0.08, 0.08).translate(-0.85, H - 0.05, 0);
+  const lamp = new THREE.BoxGeometry(0.5, 0.14, 0.3).translate(-1.6, H - 0.12, 0);
+  const proto = mergeGeometries([pole, arm, lamp])!;
+  const f: Frame = { x: 0, z: 0, heading: 0, rx: 1, rz: 0 };
+  let side = 1;
+  for (let s = 6; s < len + 60; s += 22, side = -side) {
+    if (onBridge(s)) continue;
+    frameAt(s, f);
+    const px = side * (rh + 1.3);
+    const g = proto.clone();
+    // El brazo apunta hacia la calle
+    g.rotateY(side > 0 ? 0 : Math.PI);
+    g.rotateY(f.heading);
+    g.translate(f.x + px * f.rx, roadHeight(s), f.z + px * f.rz);
+    poles.push(g);
+    const bx = side * (rh - 0.3);
+    halos.push(f.x + bx * f.rx, roadHeight(s) + H - 0.25, f.z + bx * f.rz);
+    // Charco de luz: parche que sigue la calle (curvas y pendiente)
+    const xc = side * (rh - 1.6);
+    const N = 7;
+    const base = pool.pos.length / 3;
+    for (let i = 0; i < N; i++) {
+      const ss = s - R + (2 * R * i) / (N - 1);
+      frameAt(ss, f);
+      for (let j = 0; j < N; j++) {
+        const x = Math.max(-rh, Math.min(rh, xc - R + (2 * R * j) / (N - 1)));
+        pool.pos.push(f.x + x * f.rx, roadHeight(ss) + 0.03, f.z + x * f.rz);
+        pool.uv.push((x - xc) / (2 * R) + 0.5, (ss - s) / (2 * R) + 0.5);
+        if (i > 0 && j > 0) {
+          const a = base + (i - 1) * N + j - 1,
+            b = base + i * N + j - 1;
+          pool.idx.push(a, a + 1, b, a + 1, b + 1, b);
+        }
+      }
+    }
+  }
+  if (!poles.length) return;
+  const polesMesh = new THREE.Mesh(mergeGeometries(poles)!, new THREE.MeshLambertMaterial({ color: 0x3a3d44 }));
+  group.add(polesMesh);
+  const glow = glowTexture();
+  const warm = 0xffcf87;
+  const poolGeo = new THREE.BufferGeometry();
+  poolGeo.setAttribute('position', new THREE.Float32BufferAttribute(pool.pos, 3));
+  poolGeo.setAttribute('uv', new THREE.Float32BufferAttribute(pool.uv, 2));
+  poolGeo.setIndex(pool.idx);
+  const poolMesh = new THREE.Mesh(
+    poolGeo,
+    new THREE.MeshBasicMaterial({ map: glow, color: warm, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  poolMesh.renderOrder = 1;
+  group.add(poolMesh);
+  const haloGeo = new THREE.BufferGeometry();
+  haloGeo.setAttribute('position', new THREE.Float32BufferAttribute(halos, 3));
+  const haloMat = new THREE.PointsMaterial({
+    map: glow,
+    color: warm,
+    size: 2.6,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  group.add(new THREE.Points(haloGeo, haloMat));
+}
+
+/** Luna y estrellas (van en el grupo de las sierras, que sigue a la cámara). */
+function addNightSky(mountains: THREE.Object3D, seed: number): void {
+  const r = mulberry32(seed + 11);
+  const pts: number[] = [];
+  for (let i = 0; i < 500; i++) {
+    const a = r() * Math.PI * 2;
+    const el = 0.12 + Math.pow(r(), 0.7) * 1.3; // casi nada pegado al horizonte
+    pts.push(Math.cos(a) * Math.cos(el) * 210, 14 + Math.sin(el) * 210, Math.sin(a) * Math.cos(el) * 210);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const stars = new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({ color: 0xdde6ff, size: 1.1, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 }),
+  );
+  stars.renderOrder = -2;
+  mountains.add(stars);
+  const moon = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 14), new THREE.MeshBasicMaterial({ color: 0xf4f1dc, fog: false }));
+  moon.position.set(-110, 95, -150);
+  mountains.add(moon);
 }
 
 function addArch(group: THREE.Group, s: number, label: string, color: number, bannerTex: THREE.Texture, half: number, baseY?: number): void {
