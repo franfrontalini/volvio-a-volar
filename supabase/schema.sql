@@ -2,6 +2,7 @@
 
 create table if not exists public.times (
   id          bigint generated always as identity primary key,
+  level       smallint    not null default 1 check (level between 1 and 4),
   name        text        not null check (char_length(name) between 2 and 16
                                           and name !~ '[<>"''`\\{}\[\]]'),
   car         text        not null check (car in ('a4', 'pava', 'alfajor')),
@@ -14,7 +15,18 @@ create table if not exists public.times (
 alter table public.times add column if not exists score integer not null default 0
   check (score between -5000 and 5000);
 
+-- Si la tabla es anterior a los niveles (todo era Mendiolaza):
+alter table public.times add column if not exists level smallint not null default 1
+  check (level between 1 and 4);
+
+-- Tiempo mínimo creíble por nivel (anti-trampa; el cliente valida lo mismo).
+alter table public.times drop constraint if exists times_level_min_time;
+alter table public.times add constraint times_level_min_time check (
+  time_ms >= case level when 1 then 25000 when 2 then 29000 when 3 then 34000 else 40000 end
+);
+
 create index if not exists times_time_ms_idx on public.times (time_ms asc);
+create index if not exists times_level_time_idx on public.times (level, time_ms asc);
 
 -- RLS: el público (anon) solo puede INSERTAR y LEER. Nada de UPDATE ni DELETE.
 alter table public.times enable row level security;

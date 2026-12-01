@@ -1,9 +1,11 @@
 // Tabla online vía la API REST de Supabase (PostgREST) con fetch: sin dependencias extra.
 import type { CarId } from '../config';
+import type { LevelId } from '../game/levels';
 import type { LeaderboardEntry, LeaderboardService, SubmitResult } from './types';
 import { sanitizeName, validateEntry } from './validate';
 
 interface Row {
+  level: LevelId | null;
   name: string;
   car: CarId;
   time_ms: number;
@@ -34,27 +36,28 @@ export class SupabaseLeaderboard implements LeaderboardService {
       const res = await fetch(this.base, {
         method: 'POST',
         headers: this.headers({ Prefer: 'return=minimal' }),
-        body: JSON.stringify({ name: e.name, car: e.car, time_ms: Math.round(e.timeMs), score: Math.round(e.score) }),
+        body: JSON.stringify({ level: e.level, name: e.name, car: e.car, time_ms: Math.round(e.timeMs), score: Math.round(e.score) }),
       });
       if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
-      return { ok: true, rank: await this.rankOf(e.timeMs) };
+      return { ok: true, rank: await this.rankOf(e.level, e.timeMs) };
     } catch (x) {
       return { ok: false, error: String(x) };
     }
   }
 
-  async top(limit = 20): Promise<LeaderboardEntry[]> {
-    const res = await fetch(`${this.base}?select=name,car,time_ms,score,created_at&order=time_ms.asc,created_at.asc&limit=${limit}`, {
+  async top(level: LevelId, limit = 20): Promise<LeaderboardEntry[]> {
+    const q = `select=level,name,car,time_ms,score,created_at&level=eq.${level}&order=time_ms.asc,created_at.asc&limit=${limit}`;
+    const res = await fetch(`${this.base}?${q}`, {
       headers: this.headers(),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = (await res.json()) as Row[];
-    return rows.map((r) => ({ name: r.name, car: r.car, timeMs: r.time_ms, score: r.score ?? 0, date: r.created_at }));
+    return rows.map((r) => ({ level: r.level ?? level, name: r.name, car: r.car, timeMs: r.time_ms, score: r.score ?? 0, date: r.created_at }));
   }
 
-  async rankOf(timeMs: number): Promise<number | undefined> {
+  async rankOf(level: LevelId, timeMs: number): Promise<number | undefined> {
     try {
-      const res = await fetch(`${this.base}?select=time_ms&time_ms=lt.${Math.round(timeMs)}`, {
+      const res = await fetch(`${this.base}?select=time_ms&level=eq.${level}&time_ms=lt.${Math.round(timeMs)}`, {
         method: 'HEAD',
         headers: this.headers({ Prefer: 'count=exact', Range: '0-0' }),
       });

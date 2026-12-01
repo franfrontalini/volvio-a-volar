@@ -1,16 +1,17 @@
-# Volvió a volar — La bajada de Mendiolaza
+# Volvió a volar — Bajadas de las Sierras Chicas
 
 Juego web corto de autos locos, en homenaje al **Comodoro Carlos Rinke** («Numeral de hierro») y al
 auto-avión **A-4 C-207** del equipo *Undercovers*, que salió 1° en Autos Locos Mendiolaza con una
 bajada de 34 segundos.
 
-Elegís el auto, bajás la calle esquivando fardos, barriles y conos, saltás las rampitas y llegás a la
-bandera a cuadros contra reloj. El circuito sale de una semilla fija, así que es igual para todos.
+Elegís la bajada y el auto, bajás la calle esquivando fardos, barriles y conos, saltás las rampitas y
+llegás a la bandera a cuadros contra reloj. Son **4 niveles**: Mendiolaza, Unquillo, Río Ceballos y Villa
+Allende. Cada circuito sale de una semilla fija, así que es igual para todos.
 
 - **Stack:** Vite + TypeScript + Three.js. Los menús están hechos en HTML/CSS y el audio sale de Web
   Audio API, sin archivos de sonido.
 - **Build:** 100 % estático (`dist/`), deployable en Netlify, Vercel o GitHub Pages.
-- **Peso:** unos 175 KB gzip de JS más 3 KB de CSS y la tipografía Anton autoalojada.
+- **Peso:** unos 185 KB gzip de JS más 3 KB de CSS y la tipografía Anton autoalojada.
 
 ## Correrlo
 
@@ -35,7 +36,29 @@ Para probarlo en el celular en la misma red Wi-Fi, usá `npm run dev -- --host` 
 La velocidad es automática y crece con la pendiente. Un choque te frena (sin game over). Cada rampita
 te hace volar un momento con cámara lenta y al aterrizar te da un pequeño empujón.
 
-## El recorrido
+## Niveles y estrellas
+
+| # | Bajada | Largo | Tiempo de referencia | Qué agrega |
+| --- | --- | --- | --- | --- |
+| 1 | Mendiolaza | 600 m | 0:34 (real del C-207) | La bajada original: slalom de alfalfa y espuma loca |
+| 2 | Unquillo | 700 m | 0:40 (estándar) | Curvas en S, el puente del arroyo, un tramo de ripio, badén con agua y charcos |
+| 3 | Río Ceballos | 800 m | 0:47 (estándar) | Camino de sierra angosto, casi todo ripio, curvas cerradas, guardaganados, piedras, lomos de burro y doble rampa |
+| 4 | Villa Allende | 960 m | 0:55 (estándar) | Al atardecer: sierra con horquilla y después el pueblo con chicana de cubiertas, slalom, salto final y espuma loca |
+
+- **Estrellas:** ⭐ llegar · ⭐⭐ bajar el tiempo de referencia · ⭐⭐⭐ bajarlo y terminar con puntos positivos.
+- **Desbloqueo:** cada bajada se abre al terminar la anterior (una estrella alcanza). El progreso queda en
+  el dispositivo (`vav.progress.v1`).
+- **Mecánicas nuevas:**
+  - en las **curvas** el auto se va hacia afuera según la velocidad, así que hay que doblar;
+  - el **ripio** agarra menos, derrapa, frena un poco y levanta polvo;
+  - un **charco** te hace patinar para un costado;
+  - el **badén** frena como la espuma y salpica;
+  - el **guardaganado** traquetea y frena apenas;
+  - un **lomo de burro** a toda velocidad te hace dar un saltito.
+- Todo lo de cada nivel (largo, curvas, tramos de ripio y de sierra, tramos fijos, mezcla de obstáculos,
+  colores y luz) está en [`src/game/levels.ts`](src/game/levels.ts).
+
+## El recorrido (todas las bajadas arrancan igual)
 
 1. **Largada a pulmón.** El auto arranca quieto arriba de una torre de madera de 5 m. Al sonar "¡LARGADA!",
    dos ayudantes del equipo lo empujan corriendo unos 5 m (≈ 25 km/h). En el borde lo sueltan y se quedan
@@ -45,11 +68,13 @@ te hace volar un momento con cámara lenta y al aterrizar te da un pequeño empu
    la calle.
 3. **Rampa serrucho.** Es lo primero al pie de la bajada: 5 dientes con el filo amarillo. Al caer de cada
    diente el auto da un saltito (sacudón y ruido), sin el impulso extra de las rampitas.
-4. **Obstáculos aleatorios** (con semilla fija): fardos, barriles, conos, nubes de humo de colores y rampitas.
-5. **Slalom de portones** (desde los 300 m, con arco "SLALOM"): son 5 portones alternados. Cada uno es una
-   pared de fardos de alfalfa que cierra medio ancho de la calle, y hay que zigzaguear por el lado libre.
-6. **Espuma loca** (≈ 60 m antes de la llegada, con arco "ESPUMA LOCA"): cubre todo el ancho, así que es
-   obligatorio atravesarla. Frena un poco, el público tira espuma desde los costados y la pantalla queda
+4. **Obstáculos aleatorios** (con semilla fija): fardos, barriles, conos, nubes de humo de colores y
+   rampitas, más cubiertas, piedras, charcos y lomos de burro según el nivel.
+5. **Slalom de portones** (Mendiolaza y Villa Allende, con arco "SLALOM"): portones alternados. Cada uno es
+   una pared de fardos de alfalfa que cierra medio ancho de la calle, y hay que zigzaguear por el lado libre.
+   La **chicana** de Villa Allende es lo mismo con cubiertas.
+6. **Espuma loca** (Mendiolaza y Villa Allende, ≈ 60 m antes de la llegada): cubre todo el ancho, así que
+   es obligatorio atravesarla. Frena un poco, el público tira espuma desde los costados y la pantalla queda
    salpicada mientras estás adentro.
 
 ## Puntos
@@ -60,18 +85,19 @@ Además del tiempo hay un contador de puntos (arriba, debajo del cronómetro). L
 | Evento | Puntos |
 | --- | --- |
 | Saltar una rampita | +100 |
-| Pasar un portón del slalom sin tocar nada | +50 |
+| Saltar la rampa del salto final (Villa Allende) | +200 |
+| Pasar un portón del slalom o de la chicana sin tocar nada | +50 |
 | Llevarte puesto un cono | −20 |
-| Llevarte puesto un fardo de alfalfa del slalom | −30 |
-| Llevarte puesto un barril | −40 |
+| Llevarte puesto un fardo de alfalfa del slalom o una pila de cubiertas | −30 |
+| Llevarte puesto un barril o una piedra | −40 |
 | Llevarte puesto un fardo | −50 |
 
-El máximo con el circuito actual es 750 (5 rampitas y 5 portones). La tabla se ordena por tiempo y los
-puntos se muestran en cada fila, en la pantalla final y al compartir.
+La tabla se ordena por tiempo y los puntos se muestran en cada fila, en la pantalla final y al compartir.
 
 ## Tabla de tiempos
 
-Hay una interfaz `LeaderboardService` (`src/leaderboard/types.ts`) con dos implementaciones:
+Hay una tabla por bajada (pestañas en la pantalla de la tabla). La interfaz `LeaderboardService`
+(`src/leaderboard/types.ts`) tiene dos implementaciones:
 
 1. **`LocalLeaderboard`:** guarda en `localStorage` y funciona sin configurar nada.
 2. **`SupabaseLeaderboard`:** es una tabla online compartida. Usa la API REST con `fetch`, sin SDK.
@@ -88,8 +114,9 @@ guarda siempre una copia.
      y puntos entre −5000 y 5000;
    - RLS que solo permite `SELECT` e `INSERT` al rol `anon` (no hay `UPDATE` ni `DELETE`);
    - un trigger anti-spam opcional (máximo 30 envíos por minuto en total).
-   Si ya habías creado la tabla con la versión anterior, volvé a ejecutar el script: el `alter table ... add
-   column if not exists score` agrega la columna de puntos sin borrar nada.
+   Si ya habías creado la tabla con una versión anterior, volvé a ejecutar el script: los `alter table ...
+   add column if not exists` agregan las columnas de puntos y de nivel (`level`, 1 a 4) sin borrar nada;
+   los tiempos viejos quedan en Mendiolaza.
 3. En **Project Settings → API**, copiá la *Project URL* y la *anon public key*.
 4. Copiá `.env.example` a `.env` y completalo:
 
@@ -106,10 +133,11 @@ guarda siempre una copia.
 
 ### Anti-trampa (básico)
 
-- **Cliente** (`src/leaderboard/validate.ts`): sanea el nombre, exige un tiempo mínimo plausible
-  (`MIN_PLAUSIBLE_MS` = 25 s en `src/config.ts`; una bajada perfecta ronda los 29–31 s) y permite como
-  máximo 15 envíos por sesión de navegador.
-- **Servidor:** los `CHECK` de la tabla y el rate limit global.
+- **Cliente** (`src/leaderboard/validate.ts`): sanea el nombre, exige un tiempo mínimo plausible por
+  nivel (`minMs` en `levels.ts`: 25, 29, 34 y 40 s; una bajada perfecta con el auto más rápido ronda los
+  29, 34, 40 y 48 s) y permite como máximo 15 envíos por sesión de navegador. Un tiempo imposible tampoco
+  da estrellas.
+- **Servidor:** los `CHECK` de la tabla (incluido el mínimo por nivel) y el rate limit global.
 
 Es suficiente para una tabla entre amigos, pero no es inviolable: alguien con conocimientos puede llamar
 a la API a mano con un tiempo dentro del rango. Para algo más serio haría falta validar la carrera del
@@ -162,14 +190,16 @@ C-207, las dos siluetas de barcos del auto real, cockpit abierto con piloto, tob
 ```
 src/
   main.ts                 flujo de pantallas y cableado UI ↔ juego
-  config.ts               pista, autos (stats), física, anti-trampa
+  config.ts               autos (stats), física, puntos, anti-trampa
+  progress.ts             estrellas, mejor tiempo y desbloqueo por nivel
   game/
-    Game.ts               renderer, cámara, modos (menú, showroom, cuenta, carrera, llegada)
+    levels.ts             los 4 niveles: largo, curvas, ripio, sierra, tramos fijos, obstáculos, luz
+    Game.ts               renderer, cámara, modos (menú, showroom, cuenta, carrera, llegada), cambio de nivel
     physics.ts            simulación pura y determinística (testeable sin navegador)
-    trackMath.ts          pendiente y altura de la calle
-    obstacleLayout.ts     obstáculos generados con semilla
+    trackMath.ts          pendiente, altura, curvas (eje de la calle en el mundo), ripio y sierra
+    obstacleLayout.ts     obstáculos y zonas generados con semilla
     obstacles.ts          vista instanciada de los obstáculos y reacción a los choques
-    world.ts              calle, vallas, público, casas, sierras, largada (torre + bajada 45° + serrucho), arcos, llegada
+    world.ts              calle, veredas, vallas o guardarraíl, laderas, puente, público, casas, torre, arcos
     particles.ts          humo y polvo en un solo draw call
   cars/                   A-4 procedural, La Pava Turbo, El Alfajor, los 2 ayudantes, cargador .glb, texturas
   input/Input.ts          táctil (mitades y deslizar) y teclado
@@ -181,10 +211,9 @@ supabase/schema.sql
 
 ## Ajustes rápidos
 
-Todo lo que se puede tunear está en `src/config.ts`:
+- Cada nivel (largo, semilla, tiempo estándar, curvas, tramos) se ajusta en `src/game/levels.ts`.
+- El resto está en `src/config.ts`:
 
-- largo de la pista: `TRACK_LENGTH`;
-- semilla del circuito: `TRACK_SEED`;
 - stats de cada auto;
 - ganancia por pendiente: `PHYS.gravityGain`;
 - resistencia: `PHYS.drag`;
@@ -194,8 +223,8 @@ Si cambiás la semilla o la física, los tiempos viejos de la tabla dejan de ser
 
 ## Rendimiento
 
-- Todo el escenario está instanciado y partido en tramos de 80 m. En la carrera la escena ronda los
-  70k triángulos y unos 180 draw calls, contando la pasada de sombras.
+- Todo el escenario está instanciado y partido en tramos de 80 m. Contando la pasada de sombras, la
+  escena ronda los 65–90k triángulos y 80–160 draw calls; Villa Allende, el más cargado, llega a ~125k.
 - Si el equipo no sostiene unos 40 fps, el juego baja solo a pixel ratio 1 y apaga las sombras.
 
 ## Créditos y derechos

@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#435a22" />
-    <title>Volvió a volar · La bajada de Mendiolaza</title>
-    <meta name="description" content="Bajá la calle de Autos Locos Mendiolaza con el A-4 C-207 y ganale al reloj. Homenaje al Comodoro Carlos Rinke." />
-    <meta property="og:title" content="Volvió a volar · La bajada de Mendiolaza" />
-    <meta property="og:description" content="¿Le ganás al 0:34 del C-207? Juego de autos locos en homenaje al Comodoro Rinke." />
+    <title>Volvió a volar · Bajadas de las Sierras Chicas</title>
+    <meta name="description" content="Bajá las calles de Autos Locos en Mendiolaza, Unquillo, Río Ceballos y Villa Allende con el A-4 C-207. Homenaje al Comodoro Carlos Rinke." />
+    <meta property="og:title" content="Volvió a volar · Bajadas de las Sierras Chicas" />
+    <meta property="og:description" content="¿Le ganás al 0:34 del C-207? Cuatro bajadas de autos locos en homenaje al Comodoro Rinke." />
     <meta property="og:type" content="website" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23435a22'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%2374acdf'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%2374acdf'/%3E%3C/svg%3E" />
   </head>
@@ -28,7 +28,7 @@
         <div class="hero">
           <div class="roundel" aria-hidden="true"></div>
           <h1 class="title">VOLVIÓ<br />A VOLAR</h1>
-          <p class="subtitle">La bajada de Mendiolaza</p>
+          <p class="subtitle">Bajadas de las Sierras Chicas</p>
         </div>
         <div class="panel">
           <label class="field">
@@ -39,6 +39,15 @@
           <button id="btn-play" class="btn primary">JUGAR</button>
           <button id="btn-board" class="btn ghost">TABLA DE TIEMPOS</button>
           <p class="credit">Homenaje al Comodoro Carlos Rinke · Equipo Undercovers</p>
+        </div>
+      </section>
+
+      <section id="levels" class="screen">
+        <h2 class="heading">ELEGÍ LA BAJADA</h2>
+        <div class="panel levels-panel">
+          <ol id="level-list" class="level-list"></ol>
+          <p id="levels-total" class="small levels-total"></p>
+          <button id="btn-levels-back" class="btn link">Volver</button>
         </div>
       </section>
 
@@ -59,7 +68,7 @@
           </div>
           <div class="dots" id="car-dots"></div>
           <button id="btn-go" class="btn primary">¡A LA RAMPA!</button>
-          <button id="btn-back" class="btn link">Volver</button>
+          <button id="btn-back" class="btn link">Cambiar de bajada</button>
         </div>
       </section>
 
@@ -77,7 +86,8 @@
 
       <section id="results" class="screen">
         <div class="panel results">
-          <p class="kicker">¡LLEGASTE!</p>
+          <p id="res-kicker" class="kicker">¡LLEGASTE!</p>
+          <div id="res-stars" class="stars big" aria-label="Estrellas"></div>
           <div id="res-time" class="big-time">0:00.00</div>
           <div id="res-score" class="res-score">0 <small>puntos</small></div>
           <p id="res-rank" class="rank"></p>
@@ -85,14 +95,19 @@
           <blockquote class="tribute">
             Gracias, Comodoro Rinke.<br />Honor y gloria a los héroes de Malvinas.
           </blockquote>
+          <p id="res-unlock" class="unlock" hidden></p>
           <div class="row">
+            <button id="btn-next" class="btn primary" hidden>SIGUIENTE</button>
             <button id="btn-retry" class="btn primary">REVANCHA</button>
           </div>
           <div class="row two">
             <button id="btn-res-board" class="btn ghost">VER TABLA</button>
             <button id="btn-share" class="btn ghost">COMPARTIR</button>
           </div>
-          <button id="btn-change" class="btn link">Cambiar de auto</button>
+          <div class="row two links">
+            <button id="btn-change" class="btn link">Cambiar de auto</button>
+            <button id="btn-res-levels" class="btn link">Elegir bajada</button>
+          </div>
           <p id="res-note" class="small note"></p>
         </div>
       </section>
@@ -100,6 +115,7 @@
       <section id="board" class="screen">
         <h2 class="heading">TABLA DE TIEMPOS</h2>
         <div class="panel board">
+          <div id="board-tabs" class="tabs" role="tablist"></div>
           <p id="board-kind" class="small"></p>
           <ol id="board-list" class="board-list"></ol>
           <button id="btn-board-back" class="btn primary">VOLVER</button>

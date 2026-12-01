@@ -1,4 +1,5 @@
 import { CARS, MAX_PLAUSIBLE_MS, MAX_SCORE, MAX_SUBMITS_PER_SESSION, MIN_PLAUSIBLE_MS, MIN_SCORE } from '../config';
+import { LEVELS } from '../game/levels';
 import type { LeaderboardEntry } from './types';
 
 /** Saca caracteres de control y de HTML, colapsa espacios y recorta a 16. */
@@ -19,7 +20,10 @@ export function isValidName(name: string): boolean {
 export function validateEntry(e: LeaderboardEntry): string | null {
   if (!isValidName(e.name)) return 'Nombre inválido (2 a 16 caracteres).';
   if (!CARS.some((c) => c.id === e.car)) return 'Auto inválido.';
-  if (!Number.isFinite(e.timeMs) || e.timeMs < MIN_PLAUSIBLE_MS || e.timeMs > MAX_PLAUSIBLE_MS) {
+  const lvl = LEVELS.find((l) => l.id === e.level);
+  if (!lvl) return 'Nivel inválido.';
+  const min = Math.max(MIN_PLAUSIBLE_MS, lvl.minMs);
+  if (!Number.isFinite(e.timeMs) || e.timeMs < min || e.timeMs > MAX_PLAUSIBLE_MS) {
     return 'Tiempo no plausible.';
   }
   if (!Number.isInteger(e.score) || e.score < MIN_SCORE || e.score > MAX_SCORE) return 'Puntaje no plausible.';

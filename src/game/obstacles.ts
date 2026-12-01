@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { ObstacleDef, ObstacleKind } from './obstacleLayout';
-import { surfaceHeight } from './trackMath';
-import { worldUniforms } from './world';
+import { roadHalf, surfaceHeight } from './trackMath';
+import { headingAt, toWorld, worldUniforms } from './world';
 
 function stripedTex(base: string, stripe: string, bands: [number, number][], w = 64, h = 128): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -62,6 +62,8 @@ function rampGeometry(): THREE.BufferGeometry {
 
 interface Flying {
   i: number;
+  /** s aproximado (para saber dónde está el piso) */
+  s: number;
   p: THREE.Vector3;
   v: THREE.Vector3;
   rot: THREE.Euler;
@@ -111,6 +113,39 @@ export class ObstacleView {
       new THREE.BoxGeometry(1.2, 0.75, 0.9).translate(0, 0.375, 0),
       new THREE.MeshLambertMaterial({ map: hayTex('#93a347', 'rgba(70,95,30,0.55)', 'rgba(200,215,120,0.6)') }),
     );
+    // Pila de 3 cubiertas
+    const torus = (y: number) => new THREE.TorusGeometry(0.4, 0.17, 8, 16).rotateX(Math.PI / 2).translate(0, y, 0);
+    make('tire', mergeGeometries([torus(0.17), torus(0.5), torus(0.83)]) ?? torus(0.17), new THREE.MeshLambertMaterial({ color: 0x1d1d1f }));
+    // Piedra caída de la ladera
+    make(
+      'rock',
+      new THREE.DodecahedronGeometry(0.75, 0).scale(1, 0.75, 0.9).translate(0, 0.45, 0),
+      new THREE.MeshLambertMaterial({ color: 0x8a8076, flatShading: true }),
+    );
+    // Charco
+    make(
+      'puddle',
+      new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2).scale(1.3, 1, 1.6).translate(0, 0.03, 0),
+      new THREE.MeshLambertMaterial({ color: 0x4f6f86, transparent: true, opacity: 0.85 }),
+    );
+    const rh = roadHalf();
+    // Lomo de burro: franja amarilla y negra de lado a lado
+    make(
+      'hump',
+      new THREE.CylinderGeometry(0.5, 0.5, rh * 2, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2),
+      new THREE.MeshLambertMaterial({ map: stripedTex('#f6c343', '#1a1a1a', [[0, 0.125], [0.25, 0.375], [0.5, 0.625], [0.75, 0.875]], 128, 16) }),
+    );
+    // Badén: agua cruzando la calle en la parte más baja
+    make(
+      'water',
+      new THREE.PlaneGeometry(rh * 2 + 1, 9).rotateX(-Math.PI / 2).translate(0, 0.14, 0),
+      new THREE.MeshLambertMaterial({ color: 0x6d9cc0, transparent: true, opacity: 0.8 }),
+    );
+    // Guardaganado: barras de hierro sobre un pozo, con cordones a los costados
+    const bars: THREE.BufferGeometry[] = [new THREE.BoxGeometry(rh * 2, 0.04, 2.8).translate(0, -0.02, 0)];
+    for (let z = -1.2; z <= 1.21; z += 0.3) bars.push(new THREE.BoxGeometry(rh * 2, 0.07, 0.08).translate(0, 0.04, z));
+    for (const sx of [-1, 1]) bars.push(new THREE.BoxGeometry(0.4, 0.5, 3).translate(sx * (rh + 0.3), 0.25, 0));
+    make('grid', mergeGeometries(bars) ?? bars[0], new THREE.MeshLambertMaterial({ color: 0x6d7175 }));
 
     const idx: Record<string, number> = {};
     defs.forEach((d, i) => {
@@ -120,7 +155,7 @@ export class ObstacleView {
       }
       const k = (idx[d.kind] = (idx[d.kind] ?? -1) + 1);
       this.slot[i] = k;
-      this.place(i, new THREE.Vector3(d.x, surfaceHeight(d.s), -d.s), new THREE.Euler(0, 0, 0));
+      this.rest(i);
     });
     this.meshes.forEach((m) => (m.instanceMatrix.needsUpdate = true));
 
@@ -129,12 +164,23 @@ export class ObstacleView {
     this.group.add(this.buildFoam());
   }
 
-  private place(i: number, p: THREE.Vector3, r: THREE.Euler, scale = 1): void {
+  /** Pone el obstáculo i en su lugar, girado con la calle. */
+  private rest(i: number): void {
+    const d = this.defs[i];
+    const p = toWorld(d.s, d.x, 0);
+    if (d.kind === 'hump') p.y = surfaceHeight(d.s) - 0.35;
+    if (d.kind === 'water') p.y = surfaceHeight(d.s);
+    const big = d.big ? 1.6 : 1;
+    this.place(i, p, new THREE.Euler(0, headingAt(d.s), 0), d.kind === 'hump' ? new THREE.Vector3(1, 1, 1) : new THREE.Vector3(big, big * 1.15, big * 1.5));
+  }
+
+  private place(i: number, p: THREE.Vector3, r: THREE.Euler, scale?: THREE.Vector3): void {
     const m = this.meshes.get(this.defs[i].kind);
     if (!m) return;
     this.tmp.position.copy(p);
     this.tmp.rotation.copy(r);
-    this.tmp.scale.setScalar(scale);
+    if (scale) this.tmp.scale.copy(scale);
+    else this.tmp.scale.setScalar(1);
     this.tmp.updateMatrix();
     m.setMatrixAt(this.slot[i], this.tmp.matrix);
     m.instanceMatrix.needsUpdate = true;
@@ -143,18 +189,23 @@ export class ObstacleView {
   /** El auto chocó el obstáculo i yendo a velocidad v. */
   hit(i: number, carX: number, v: number): void {
     const d = this.defs[i];
-    const p = new THREE.Vector3(d.x, surfaceHeight(d.s), -d.s);
+    const p = toWorld(d.s, d.x, 0);
     const side = Math.sign(d.x - carX) || (Math.random() < 0.5 ? -1 : 1);
-    if (d.kind === 'hay' || d.kind === 'bale') {
-      // El fardo se corre un poco y se ladea
-      this.flying.push({ i, p, v: new THREE.Vector3(side * 1.5, 1.5, -v * 0.25), rot: new THREE.Euler(), spin: new THREE.Vector3(0.6, 0.4 * side, 0), t: 0.6 });
+    const h = headingAt(d.s);
+    // Velocidad en coordenadas de la calle (lateral, arriba, adelante) pasada al mundo
+    const vel = (lat: number, up: number, fwd: number) =>
+      new THREE.Vector3(lat * Math.cos(h) - fwd * Math.sin(h), up, -lat * Math.sin(h) - fwd * Math.cos(h));
+    if (d.kind === 'hay' || d.kind === 'bale' || d.kind === 'rock') {
+      // El fardo (o la piedra) se corre un poco y se ladea
+      this.flying.push({ i, s: d.s, p, v: vel(side * 1.5, 1.5, v * 0.25), rot: new THREE.Euler(0, h, 0), spin: new THREE.Vector3(0.6, 0.4 * side, 0), t: 0.6 });
     } else {
       const k = d.kind === 'cone' ? 0.6 : 0.45;
       this.flying.push({
         i,
+        s: d.s,
         p,
-        v: new THREE.Vector3(side * (3 + Math.random() * 3), 3 + v * 0.15, -v * k),
-        rot: new THREE.Euler(),
+        v: vel(side * (3 + Math.random() * 3), 3 + v * 0.15, v * k),
+        rot: new THREE.Euler(0, h, 0),
         spin: new THREE.Vector3(5 + Math.random() * 4, Math.random() * 4, side * 6),
         t: 2.2,
       });
@@ -167,7 +218,8 @@ export class ObstacleView {
       f.t -= dt;
       f.v.y -= 18 * dt;
       f.p.addScaledVector(f.v, dt);
-      const ground = surfaceHeight(-f.p.z);
+      f.s += f.v.length() * dt * 0.7;
+      const ground = surfaceHeight(f.s);
       if (f.p.y < ground) {
         f.p.y = ground;
         f.v.y = Math.abs(f.v.y) * 0.45; // rebote
@@ -183,11 +235,24 @@ export class ObstacleView {
     }
   }
 
+  /** Libera geometrías, materiales y texturas (al cambiar de nivel). */
+  dispose(): void {
+    this.group.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+      for (const mat of mats) {
+        (mat as THREE.MeshLambertMaterial).map?.dispose();
+        mat.dispose();
+      }
+    });
+  }
+
   /** Vuelve todo a su lugar (revancha). */
   reset(): void {
     this.flying.length = 0;
     this.defs.forEach((d, i) => {
-      if (d.kind !== 'smoke' && d.kind !== 'foam') this.place(i, new THREE.Vector3(d.x, surfaceHeight(d.s), -d.s), new THREE.Euler());
+      if (d.kind !== 'smoke' && d.kind !== 'foam') this.rest(i);
     });
   }
 
@@ -209,7 +274,7 @@ export class ObstacleView {
         const s = d.s + (Math.random() - 0.5) * d.hl * 2;
         const x = (Math.random() - 0.5) * d.hw * 2.1;
         const sc = 0.5 + Math.random() * 1.1;
-        tmp.position.set(x, surfaceHeight(s) + 0.05, -s);
+        toWorld(s, x, 0.05, tmp.position);
         tmp.scale.set(sc * 1.3, sc * (0.35 + Math.random() * 0.35), sc * 1.3);
         tmp.rotation.set(0, Math.random() * 6, 0);
         tmp.updateMatrix();
@@ -236,7 +301,8 @@ export class ObstacleView {
       for (let k = 0; k < 46; k++) {
         const x = d.x + (Math.random() - 0.5) * d.hw * 2.4;
         const s = d.s + (Math.random() - 0.5) * d.hl * 2;
-        pos.push(x, surfaceHeight(s) + 0.4 + Math.random() * 2.6, -s);
+        const w = toWorld(s, x, 0.4 + Math.random() * 2.6);
+        pos.push(w.x, w.y, w.z);
         const sh = 0.85 + Math.random() * 0.15;
         col.push(c.r * sh, c.g * sh, c.b * sh);
         seed.push(Math.random() * 100);

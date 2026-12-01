@@ -143,6 +143,13 @@ export class Sfx {
     n.stop(t + 0.75);
   }
 
+  /** Guardaganado: traqueteo metálico rápido. */
+  rattle(): void {
+    if (!this.ctx) return;
+    for (let i = 0; i < 7; i++) setTimeout(() => this.impact(0.22), i * 45);
+    this.beep(180, 0.3, 0.06);
+  }
+
   /** Ding de puntos (agudo si suma, grave si resta). */
   point(positive: boolean): void {
     if (positive) {
@@ -181,11 +188,11 @@ export class Sfx {
     g.setTargetAtTime(0.12, t + 1.8, 1.2);
   }
 
-  /** Ruido de rodado según velocidad (m/s). */
-  setRoll(v: number): void {
+  /** Ruido de rodado según velocidad (m/s). En el ripio suena más fuerte y más áspero. */
+  setRoll(v: number, gravel = false): void {
     if (!this.ctx || !this.roll) return;
     const t = this.ctx.currentTime;
-    this.roll.gain.gain.setTargetAtTime(Math.min(0.25, v * 0.01), t, 0.1);
-    this.roll.filter.frequency.setTargetAtTime(150 + v * 18, t, 0.1);
+    this.roll.gain.gain.setTargetAtTime(Math.min(gravel ? 0.4 : 0.25, v * (gravel ? 0.018 : 0.01)), t, 0.1);
+    this.roll.filter.frequency.setTargetAtTime((gravel ? 500 : 150) + v * (gravel ? 40 : 18), t, 0.1);
   }
 }

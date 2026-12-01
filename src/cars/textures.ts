@@ -156,6 +156,27 @@ export function asphaltTexture(): THREE.CanvasTexture {
   return t;
 }
 
+/** Ripio: tierra clara con piedritas, huellas de ruedas y sin líneas pintadas. */
+export function gravelTexture(): THREE.CanvasTexture {
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = '#a58a66';
+  g.fillRect(0, 0, 256, 256);
+  const r = mulberry32(11);
+  for (let i = 0; i < 3200; i++) {
+    const v = r();
+    g.fillStyle = v < 0.45 ? 'rgba(120,98,70,0.6)' : v < 0.8 ? 'rgba(200,182,150,0.7)' : 'rgba(90,80,70,0.7)';
+    const s = 1 + r() * 3;
+    g.fillRect(r() * 256, r() * 256, s, s);
+  }
+  // Dos huellas más compactas
+  g.fillStyle = 'rgba(110,88,60,0.28)';
+  g.fillRect(52, 0, 34, 256);
+  g.fillRect(170, 0, 34, 256);
+  const t = tex(c, true);
+  t.anisotropy = 8;
+  return t;
+}
+
 /** Puntito suave para partículas. */
 export function puffTexture(): THREE.CanvasTexture {
   const [c, g] = canvas(64, 64);
@@ -169,13 +190,13 @@ export function puffTexture(): THREE.CanvasTexture {
 }
 
 /** Cielo de tarde soleada (gradiente vertical). */
-export function skyTexture(): THREE.CanvasTexture {
+export function skyTexture(stops: readonly string[] = ['#3f86c9', '#8cc3ec', '#f3dcb0', '#f5c98a']): THREE.CanvasTexture {
   const [c, g] = canvas(4, 256);
   const grd = g.createLinearGradient(0, 0, 0, 256);
-  grd.addColorStop(0, '#3f86c9');
-  grd.addColorStop(0.45, '#8cc3ec');
-  grd.addColorStop(0.75, '#f3dcb0');
-  grd.addColorStop(1, '#f5c98a');
+  grd.addColorStop(0, stops[0]);
+  grd.addColorStop(0.45, stops[1]);
+  grd.addColorStop(0.75, stops[2]);
+  grd.addColorStop(1, stops[3]);
   g.fillStyle = grd;
   g.fillRect(0, 0, 4, 256);
   return tex(c);

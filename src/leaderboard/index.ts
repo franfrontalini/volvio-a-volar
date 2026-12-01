@@ -1,5 +1,6 @@
 import { LocalLeaderboard } from './LocalLeaderboard';
 import { SupabaseLeaderboard } from './SupabaseLeaderboard';
+import type { LevelId } from '../game/levels';
 import type { LeaderboardEntry, LeaderboardService, SubmitResult } from './types';
 import { takeSubmitSlot } from './validate';
 
@@ -26,19 +27,19 @@ class ResilientLeaderboard implements LeaderboardService {
     return res.ok ? res : { ...localRes, error: res.error };
   }
 
-  async top(limit = 20): Promise<LeaderboardEntry[]> {
+  async top(level: LevelId, limit = 20): Promise<LeaderboardEntry[]> {
     if (this.online) {
       try {
-        return await this.online.top(limit);
+        return await this.online.top(level, limit);
       } catch {
         /* sin red: muestra la local */
       }
     }
-    return this.local.top(limit);
+    return this.local.top(level, limit);
   }
 
-  async rankOf(timeMs: number): Promise<number | undefined> {
-    return (this.online && (await this.online.rankOf(timeMs))) || this.local.rankOf(timeMs);
+  async rankOf(level: LevelId, timeMs: number): Promise<number | undefined> {
+    return (this.online && (await this.online.rankOf(level, timeMs))) || this.local.rankOf(level, timeMs);
   }
 }
 

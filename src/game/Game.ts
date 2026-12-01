@@ -1,6 +1,6 @@
 // Núcleo 3D: renderer, cámara, modos (menú, showroom, cuenta regresiva, carrera, llegada).
 import * as THREE from 'three';
-import { POINTS, TRACK_LENGTH, carById, type CarId, type CarStats } from '../config';
+import { POINTS, carById, type CarId, type CarStats } from '../config';
 import type { Sfx } from '../audio/Sfx';
 import type { Input } from '../input/Input';
 import { instanceCar } from '../cars/loadCar';
@@ -9,9 +9,10 @@ import { buildPusher, posePusher, type Pusher } from '../cars/pushers';
 import { buildGates, buildLayout, type Gate, type ObstacleDef } from './obstacleLayout';
 import { ObstacleView } from './obstacles';
 import { Particles } from './particles';
-import { foamAt, newCarState, smokeAt, step, type CarState, type SimEvent } from './physics';
-import { PLATFORM_END, RAMP_TOP, surfaceHeight } from './trackMath';
-import { buildWorld, toWorld, worldUniforms, type World } from './world';
+import { LEVELS, type LevelDef } from './levels';
+import { newCarState, smokeAt, step, zoneOfKind, type CarState, type SimEvent } from './physics';
+import { PLATFORM_END, RAMP_TOP, frameAt, isGravel, roadHalf, setTrackLevel, surfaceHeight, trackLength } from './trackMath';
+import { buildWorld, headingAt, toWorld, worldUniforms, type World } from './world';
 
 type Mode = 'menu' | 'showroom' | 'countdown' | 'race' | 'finish';
 
@@ -23,6 +24,8 @@ export interface RaceCallbacks {
   onScore(total: number, delta: number, label: string): void;
   onSmoke(color: number | null): void;
   onFoam(inside: boolean): void;
+  /** zonas especiales: charco, badén, guardaganado */
+  onZone(kind: 'puddle' | 'water' | 'grid'): void;
   onFinishLine(ms: number, score: number): void;
   onResults(ms: number, score: number): void;
 }
@@ -42,10 +45,11 @@ export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.3, 270);
-  private world: World;
-  private defs: ObstacleDef[];
-  private gates: Gate[];
-  private obstacles: ObstacleView;
+  private levelDef: LevelDef = LEVELS[0];
+  private world!: World;
+  private defs: ObstacleDef[] = [];
+  private gates: Gate[] = [];
+  private obstacles!: ObstacleView;
   private particles = new Particles();
   private mode: Mode = 'menu';
   private car: CarModel | null = null;
@@ -53,7 +57,7 @@ export class Game {
   private carId: CarId = 'a4';
   private stats: CarStats = carById('a4');
   private st: CarState = newCarState(START_S);
-  private hitMask: Uint8Array;
+  private hitMask = new Uint8Array(0);
   private events: SimEvent[] = [];
   private cb: RaceCallbacks | null = null;
   private clock = new THREE.Clock();
@@ -69,6 +73,7 @@ export class Game {
   private shake = 0;
   private lastSmoke = -1;
   private inFoam = false;
+  private inWater = false;
   private resultsSent = false;
   private pushers: PusherState[] = [];
   private pushS = START_S; // posición de los ayudantes
@@ -96,12 +101,8 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
 
-    this.world = buildWorld(this.scene);
-    this.defs = buildLayout();
-    this.gates = buildGates();
-    this.hitMask = new Uint8Array(this.defs.length);
-    this.obstacles = new ObstacleView(this.defs);
-    this.scene.add(this.obstacles.group, this.particles.points);
+    this.buildLevel();
+    this.scene.add(this.particles.points);
 
     // Dos ayudantes del equipo, remeras verde oliva y arena
     for (const [x, shirt, cap] of [
@@ -121,6 +122,34 @@ export class Game {
     this.camPos.set(0, 14, 30);
     this.camLook.set(0, 0, -40);
     this.renderer.setAnimationLoop(() => this.frame());
+  }
+
+  // ---------- niveles ----------
+
+  get level(): LevelDef {
+    return this.levelDef;
+  }
+
+  /** Cambia de ciudad: rearma la pista, el escenario y los obstáculos. */
+  setLevel(def: LevelDef): void {
+    if (def.id === this.levelDef.id) return;
+    this.world.dispose();
+    this.scene.remove(this.obstacles.group);
+    this.obstacles.dispose();
+    this.levelDef = def;
+    this.buildLevel();
+    this.particles.clear();
+    if (this.lowQuality) this.world.sun.castShadow = false;
+  }
+
+  private buildLevel(): void {
+    setTrackLevel(this.levelDef);
+    this.world = buildWorld(this.scene);
+    this.defs = buildLayout(this.levelDef);
+    this.gates = buildGates(this.levelDef);
+    this.hitMask = new Uint8Array(this.defs.length);
+    this.obstacles = new ObstacleView(this.defs);
+    this.scene.add(this.obstacles.group);
   }
 
   // ---------- modos ----------
@@ -157,6 +186,7 @@ export class Game {
     this.slowmo = 0;
     this.lastSmoke = -1;
     this.inFoam = false;
+    this.inWater = false;
     this.resultsSent = false;
     this.pushing = false;
     this.pushV = 0;
@@ -231,9 +261,9 @@ export class Game {
   private updateMenu(): void {
     // Vuelo lento sobre la bajada
     const t = this.modeTime;
-    const s = ((t * 9) % (TRACK_LENGTH + 40)) - 20;
-    this.camPos.set(Math.sin(t * 0.2) * 8, surfaceHeight(s) + 11, -s + 4);
-    this.camLook.set(0, surfaceHeight(s + 30) + 1, -(s + 30));
+    const s = ((t * 9) % (trackLength() + 40)) - 20;
+    toWorld(s - 4, Math.sin(t * 0.2) * 8, 11, this.camPos);
+    toWorld(s + 30, 0, 1, this.camLook);
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
     if (this.car) this.car.root.visible = false;
@@ -246,7 +276,7 @@ export class Game {
     toWorld(START_S, 0, 0, root.position);
     root.rotation.set(0, root.rotation.y + dt * 0.6, 0);
     const back = this.portrait ? 9.5 : 7.5;
-    this.camera.position.set(back * 0.5, surfaceHeight(START_S) + (this.portrait ? 3.4 : 2.4), -START_S + back * 0.85);
+    toWorld(START_S - back * 0.85, back * 0.5, this.portrait ? 3.4 : 2.4, this.camera.position);
     this.camera.lookAt(0, surfaceHeight(START_S) + (this.portrait ? -1.6 : 0.4), -START_S);
     this.spinWheels(dt * 2);
   }
@@ -303,7 +333,8 @@ export class Game {
     }
 
     this.events.length = 0;
-    const braking = this.mode === 'finish' && this.st.s > TRACK_LENGTH + 18;
+    const L = trackLength();
+    const braking = this.mode === 'finish' && this.st.s > L + 18;
     const input = racing && !this.pushing ? this.input.steer : this.mode === 'finish' ? this.st.steer * 0.9 : 0;
     const opts = this.pushing ? { push: PUSH_ACCEL } : { brake: braking };
     // Sub-pasos para que las colisiones no se salteen a alta velocidad
@@ -321,6 +352,7 @@ export class Game {
         this.particles.emit(p, dust, { count: d.kind === 'hay' || d.kind === 'bale' ? 26 : 12, speed: 3, up: 2, size: 0.8, life: 1.1 });
         this.shake = Math.max(this.shake, d.kind === 'cone' ? 0.25 : 0.7);
         if (d.kind === 'barrel') this.sfx.clang();
+        else if (d.kind === 'tire') this.sfx.impact(0.6);
         else this.sfx.impact(d.kind === 'cone' ? 0.4 : 1);
         if (racing) {
           cb.onHit(d.kind);
@@ -328,13 +360,27 @@ export class Game {
           if (pen) this.addScore(pen, '');
         }
       } else if (e.type === 'takeoff') {
-        this.slowmo = 0.55;
-        this.shake = Math.max(this.shake, 0.25);
+        this.slowmo = e.big ? 1.1 : 0.55;
+        this.shake = Math.max(this.shake, e.big ? 0.5 : 0.25);
         this.sfx.whoosh();
         if (racing) {
           cb.onJump();
-          this.addScore(POINTS.ramp, 'RAMPA');
+          if (e.big) this.addScore(POINTS.bigRamp, 'SALTO FINAL');
+          else this.addScore(POINTS.ramp, 'RAMPA');
         }
+      } else if (e.type === 'slip') {
+        // Charco: salpica y patinás
+        const d = this.defs[e.index];
+        const p = toWorld(d.s, d.x, 0.3, this.tmpV);
+        this.particles.emit(p, 0x9cc0d8, { count: 22, speed: 4, up: 2.5, size: 0.7, life: 0.9 });
+        this.sfx.squish();
+        this.shake = Math.max(this.shake, 0.3);
+        if (racing) cb.onZone('puddle');
+      } else if (e.type === 'rattle') {
+        // Guardaganado: traqueteo
+        this.shake = Math.max(this.shake, 0.6);
+        this.sfx.rattle();
+        if (racing) cb.onZone('grid');
       } else if (e.type === 'bump') {
         // Rampa serrucho: saltito por diente
         this.shake = Math.max(this.shake, 0.35);
@@ -357,7 +403,7 @@ export class Game {
     // Slalom: puntos por cada portón pasado limpio
     while (racing && this.nextGate < this.gates.length && this.st.s >= this.gates[this.nextGate].s) {
       const g = this.gates[this.nextGate++];
-      const touched = this.defs.some((d, i) => this.hitMask[i] && Math.abs(d.s - g.s) < 0.01 && d.kind === 'bale');
+      const touched = this.defs.some((d, i) => this.hitMask[i] && Math.abs(d.s - g.s) < 0.01 && d.kind === g.kind);
       if (!touched && g.side * this.st.x < 0.2) this.addScore(POINTS.gate, 'PORTÓN');
     }
 
@@ -376,18 +422,20 @@ export class Game {
       if (dist < 35 && dist > -f.hl && Math.random() < 0.7) {
         for (const side of [-1, 1]) {
           const sp = f.s + (Math.random() - 0.5) * f.hl * 2;
-          const p = toWorld(sp, side * 7.5, 1.6, this.tmpV);
+          const p = toWorld(sp, side * (roadHalf() + 1.5), 1.6, this.tmpV);
+          const fr = frameAt(sp);
+          const sp2 = -side * (5 + Math.random() * 3);
           this.particles.emit(p, 0xffffff, {
             count: 2,
             speed: 0.6,
             up: 1.2,
             size: 0.7,
             life: 1.4,
-            dir: this.tmpV2.set(-side * (5 + Math.random() * 3), 0, 0),
+            dir: this.tmpV2.set(fr.rx * sp2, 0, fr.rz * sp2),
           });
         }
       }
-      const inside = foamAt(this.st, this.defs) >= 0;
+      const inside = zoneOfKind(this.st, this.defs, 'foam') >= 0;
       if (inside) {
         const p = toWorld(this.st.s, this.st.x, 0.5, this.tmpV);
         this.particles.emit(p, 0xffffff, { count: 4, speed: 3, up: 2.5, size: 0.9, life: 1.2, spread: 1.5 });
@@ -402,10 +450,31 @@ export class Game {
       }
     }
 
+    // Badén: salpica al cruzar el agua
+    const inWater = !this.st.airborne && zoneOfKind(this.st, this.defs, 'water') >= 0;
+    if (inWater) {
+      const p = toWorld(this.st.s, this.st.x, 0.3, this.tmpV);
+      this.particles.emit(p, 0xa8cbe0, { count: 5, speed: 3.5, up: 3, size: 0.8, life: 1, spread: 1.4 });
+    }
+    if (inWater !== this.inWater) {
+      this.inWater = inWater;
+      if (inWater) {
+        this.sfx.squish();
+        this.shake = Math.max(this.shake, 0.4);
+        if (racing) cb.onZone('water');
+      }
+    }
+
+    // Ripio: el auto levanta polvo
+    if (!this.st.airborne && this.st.v > 4 && isGravel(this.st.s) && Math.random() < 0.7) {
+      const p = toWorld(this.st.s - 1.8, this.st.x + (Math.random() - 0.5) * 1.4, 0.25, this.tmpV);
+      this.particles.emit(p, 0xc9b28c, { count: 1, speed: 0.8, up: 0.7, size: 1.3, life: 1.3, spread: 0.3 });
+    }
+
     // Llegada
-    if (racing && this.st.s >= TRACK_LENGTH) {
+    if (racing && this.st.s >= L) {
       // Interpola el instante exacto del cruce dentro del último paso
-      const over = (this.st.s - TRACK_LENGTH) / Math.max(1, this.st.v);
+      const over = (this.st.s - L) / Math.max(1, this.st.v);
       this.finishMs = Math.max(0, this.raceMs - over * 1000);
       this.raceMs = this.finishMs;
       this.mode = 'finish';
@@ -416,7 +485,7 @@ export class Game {
       if (this.lastSmoke >= 0) cb.onSmoke(null);
       if (this.inFoam) cb.onFoam(false);
       cb.onFinishLine(this.finishMs, this.score);
-      const p = toWorld(TRACK_LENGTH, 0, 2, this.tmpV);
+      const p = toWorld(L, 0, 2, this.tmpV);
       for (const c of [0x74acdf, 0xffffff, 0xf6c343]) {
         this.particles.emit(p, c, { count: 20, speed: 6, up: 4, size: 0.5, life: 2, spread: 8, grow: 0.2 });
       }
@@ -427,7 +496,7 @@ export class Game {
       cb.onResults(this.finishMs, this.score);
     }
 
-    this.sfx.setRoll(this.st.airborne ? 0 : this.st.v);
+    this.sfx.setRoll(this.st.airborne ? 0 : this.st.v, isGravel(this.st.s));
     worldUniforms.uCheer.value = 0.4 + Math.min(1, this.st.v / 25) * 0.6;
     this.placeCar(dt);
     if (this.mode === 'finish') this.finishCamera(realDt);
@@ -462,7 +531,7 @@ export class Game {
     }
     for (const ps of this.pushers) {
       toWorld(this.pushS, ps.x, 0, ps.holder.position);
-      ps.holder.rotation.y = this.mode === 'showroom' ? Math.sign(ps.x) * 0.6 : 0;
+      ps.holder.rotation.y = headingAt(this.pushS) + (this.mode === 'showroom' ? Math.sign(ps.x) * 0.6 : 0);
       posePusher(ps.p, this.elapsed + ps.x, run, push, cheer);
     }
   }
@@ -478,7 +547,7 @@ export class Game {
     // Pendiente real de la superficie (en el serrucho, el auto cabecea diente por diente)
     const slope = (surfaceHeight(st.s - 0.35) - surfaceHeight(st.s + 0.35)) / 0.7;
     const pitch = -Math.atan(slope) + (st.airborne ? st.vy * 0.03 : 0);
-    root.rotation.set(pitch, -st.steer * 0.22, st.steer * 0.06 + (this.shake > 0.3 ? (Math.random() - 0.5) * 0.04 : 0));
+    root.rotation.set(pitch, headingAt(st.s) - st.steer * 0.22, st.steer * 0.06 + (this.shake > 0.3 ? (Math.random() - 0.5) * 0.04 : 0));
     this.spinWheels((st.v * dt) / this.car.wheelRadius);
     for (const p of this.car.steerPivots) p.rotation.y = -st.steer * 0.4;
   }
@@ -502,8 +571,9 @@ export class Game {
     const { back, up, ahead } = this.camOffsets();
     const st = this.st;
     const base = Math.max(surfaceHeight(st.s - back), surfaceHeight(st.s));
-    outPos.set(st.x * 0.7, base + up + st.h * 0.5, -(st.s - back));
-    outLook.set(st.x * 0.85, surfaceHeight(st.s + ahead) + 0.8 + st.h * 0.4, -(st.s + ahead));
+    toWorld(st.s - back, st.x * 0.7, 0, outPos);
+    outPos.y = base + up + st.h * 0.5;
+    toWorld(st.s + ahead, st.x * 0.85, 0.8 + st.h * 0.4, outLook);
   }
 
   private snapCamera(): void {
@@ -521,7 +591,7 @@ export class Game {
   private finishCamera(dt: number): void {
     // Barrido lateral: la cámara se queda en la llegada y mira pasar el auto
     const t = Math.min(1, this.modeTime / 1.4);
-    const fp = this.tmpV.set(5.4, surfaceHeight(TRACK_LENGTH + 10) + 3.2, -(TRACK_LENGTH + 10));
+    const fp = toWorld(trackLength() + 10, 5.4, 3.2, this.tmpV);
     const look = toWorld(this.st.s, this.st.x, 0.8, this.tmpV2);
     this.camPos.lerp(fp, 1 - Math.exp(-dt * 3 * (0.3 + t)));
     this.camLook.lerp(look, 1 - Math.exp(-dt * 8));

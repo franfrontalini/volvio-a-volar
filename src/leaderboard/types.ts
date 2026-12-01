@@ -1,6 +1,9 @@
 import type { CarId } from '../config';
+import type { LevelId } from '../game/levels';
 
 export interface LeaderboardEntry {
+  /** nivel (1 Mendiolaza … 4 Villa Allende) */
+  level: LevelId;
   name: string;
   car: CarId;
   timeMs: number;
@@ -20,7 +23,7 @@ export interface SubmitResult {
 export interface LeaderboardService {
   readonly kind: 'local' | 'online';
   submit(entry: LeaderboardEntry): Promise<SubmitResult>;
-  top(limit?: number): Promise<LeaderboardEntry[]>;
-  /** posición que tendría este tiempo */
-  rankOf(timeMs: number): Promise<number | undefined>;
+  top(level: LevelId, limit?: number): Promise<LeaderboardEntry[]>;
+  /** posición que tendría este tiempo en ese nivel */
+  rankOf(level: LevelId, timeMs: number): Promise<number | undefined>;
 }

@@ -1,10 +1,6 @@
 // Constantes del juego. Todo lo "tuneable" vive acá.
 
-export const TRACK_SEED = 207; // C-207 :)
-export const TRACK_LENGTH = 600; // metros desde la largada (s=0) hasta la bandera
-export const TRACK_EXTRA = 140; // pista que sigue después de la llegada (frenado)
-export const ROAD_HALF = 6; // media calle (12 m de ancho)
-export const REAL_TIME_MS = 34000; // la bajada real del C-207
+// El largo, el ancho y la semilla de cada pista están en src/game/levels.ts.
 
 export const COLORS = {
   olive: 0x5f7a32,
@@ -83,17 +79,20 @@ export const PHYS = {
 };
 
 /** Validación anti-trampa básica (cliente). El SQL replica el mínimo. */
-export const MIN_PLAUSIBLE_MS = 25000;
+export const MIN_PLAUSIBLE_MS = 25000; // el mínimo de cada nivel está en levels.ts (minMs)
 export const MAX_PLAUSIBLE_MS = 10 * 60 * 1000;
 export const MAX_SUBMITS_PER_SESSION = 15;
 
 /** Puntos: positivos por rampas y portones limpios, negativos por llevarte puesto algo. */
 export const POINTS = {
   ramp: 100,
+  bigRamp: 200,
   gate: 50,
   hay: -50,
   barrel: -40,
   bale: -30,
+  tire: -30,
+  rock: -40,
   cone: -20,
 } as const;
 export const MIN_SCORE = -5000;
