@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#435a22" />
+    <title>Volvió a volar · La bajada de Mendiolaza</title>
+    <meta name="description" content="Bajá la calle de Autos Locos Mendiolaza con el A-4 C-207 y ganale al reloj. Homenaje al Comodoro Carlos Rinke." />
+    <meta property="og:title" content="Volvió a volar · La bajada de Mendiolaza" />
+    <meta property="og:description" content="¿Le ganás al 0:34 del C-207? Juego de autos locos en homenaje al Comodoro Rinke." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23435a22'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%2374acdf'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23fff'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%2374acdf'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="smoke" class="smoke"></div>
+    <div id="foam" class="foam"></div>
+
+    <div id="ui">
+      <button id="mute" class="icon-btn mute" aria-label="Silenciar">🔊</button>
+
+      <section id="loading" class="screen center active">
+        <div class="loader"></div>
+        <p class="small">Calentando motores…</p>
+      </section>
+
+      <section id="start" class="screen">
+        <div class="hero">
+          <div class="roundel" aria-hidden="true"></div>
+          <h1 class="title">VOLVIÓ<br />A VOLAR</h1>
+          <p class="subtitle">La bajada de Mendiolaza</p>
+        </div>
+        <div class="panel">
+          <label class="field">
+            <span>Tu nombre</span>
+            <input id="name" type="text" maxlength="16" minlength="2" autocomplete="nickname" placeholder="Ej: Numeral" enterkeyhint="go" />
+          </label>
+          <p id="name-err" class="err" hidden>Poné entre 2 y 16 caracteres.</p>
+          <button id="btn-play" class="btn primary">JUGAR</button>
+          <button id="btn-board" class="btn ghost">TABLA DE TIEMPOS</button>
+          <p class="credit">Homenaje al Comodoro Carlos Rinke · Equipo Undercovers</p>
+        </div>
+      </section>
+
+      <section id="select" class="screen">
+        <h2 class="heading">ELEGÍ TU AUTO</h2>
+        <div class="panel car-card">
+          <div class="carousel">
+            <button id="car-prev" class="icon-btn arrow" aria-label="Auto anterior">‹</button>
+            <div class="car-info">
+              <h3 id="car-name" class="car-name"></h3>
+              <p id="car-tag" class="car-tag"></p>
+            </div>
+            <button id="car-next" class="icon-btn arrow" aria-label="Auto siguiente">›</button>
+          </div>
+          <div class="stats">
+            <div class="stat"><span>VELOCIDAD</span><div class="bars" id="bar-vel"></div></div>
+            <div class="stat"><span>MANEJO</span><div class="bars" id="bar-man"></div></div>
+          </div>
+          <div class="dots" id="car-dots"></div>
+          <button id="btn-go" class="btn primary">¡A LA RAMPA!</button>
+          <button id="btn-back" class="btn link">Volver</button>
+        </div>
+      </section>
+
+      <section id="hud" class="screen hud">
+        <div class="hud-top">
+          <div id="timer" class="timer">0:00.00</div>
+          <div id="score" class="score">0 <small>pts</small></div>
+          <div id="score-pop" class="score-pop"></div>
+        </div>
+        <div id="speed" class="speed">0 <small>km/h</small></div>
+        <div id="countdown" class="countdown"></div>
+        <div id="toast" class="toast"></div>
+        <div id="hint" class="hint"><span class="touch">◀ Tocá izquierda / derecha o deslizá ▶</span><span class="desk">◀ Flechas o A / D para doblar ▶</span></div>
+      </section>
+
+      <section id="results" class="screen">
+        <div class="panel results">
+          <p class="kicker">¡LLEGASTE!</p>
+          <div id="res-time" class="big-time">0:00.00</div>
+          <div id="res-score" class="res-score">0 <small>puntos</small></div>
+          <p id="res-rank" class="rank"></p>
+          <p id="res-compare" class="compare"></p>
+          <blockquote class="tribute">
+            Gracias, Comodoro Rinke.<br />Honor y gloria a los héroes de Malvinas.
+          </blockquote>
+          <div class="row">
+            <button id="btn-retry" class="btn primary">REVANCHA</button>
+          </div>
+          <div class="row two">
+            <button id="btn-res-board" class="btn ghost">VER TABLA</button>
+            <button id="btn-share" class="btn ghost">COMPARTIR</button>
+          </div>
+          <button id="btn-change" class="btn link">Cambiar de auto</button>
+          <p id="res-note" class="small note"></p>
+        </div>
+      </section>
+
+      <section id="board" class="screen">
+        <h2 class="heading">TABLA DE TIEMPOS</h2>
+        <div class="panel board">
+          <p id="board-kind" class="small"></p>
+          <ol id="board-list" class="board-list"></ol>
+          <button id="btn-board-back" class="btn primary">VOLVER</button>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
